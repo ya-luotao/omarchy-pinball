@@ -53,6 +53,51 @@ console.log("倾斜")
   check("换球后倾斜解除", g.tilted === false && g.tilt === 0)
 }
 
+console.log("球救援")
+{
+  const g = Game.newGame({ balls: 3 })
+  Game.beginBall(g)
+  Game.launched(g, 0.5)                 // starts the save clock
+  check("开局有救援窗口", Game.ballSaveActive(g), `left=${g.ballSaveLeft}`)
+  // Burn the window down inside tick(), the way the overlay does.
+  for (let i = 0; i < 60 * 9 && g.ballSaveLeft > 0; i++) Game.tick(g, 1 / 60)
+  check("九秒后窗口关闭", !Game.ballSaveActive(g))
+  Game.launched(g, 0.5)
+  const saved = Game.ballSaved(g)
+  check("窗口内排水触发救援", saved === true)
+  check("救援不改变状态，任务与时钟延续", g.state === "play")
+  check("救援计入次数", g.savesUsed === 1)
+  check("倾斜时无救援", (() => { g.tilted = true; const s = Game.ballSaveActive(g); g.tilted = false; return !s })())
+  // The clock must keep running across a save: one drain cannot buy eight
+  // more seconds, or a bad player never drains at all.
+  const left = g.ballSaveLeft
+  for (let i = 0; i <= Math.ceil(left * 60); i++) Game.tick(g, 1 / 60)
+  check("救援后时钟继续走完", !Game.ballSaveActive(g), `left=${g.ballSaveLeft}`)
+}
+
+console.log("射击引导灯")
+{
+  const g = Game.newGame({ balls: 3 })
+  Game.beginBall(g)
+  let h = Game.shotHints(g)
+  check("空闲时指向靶组和黑洞", h.target === true && h.blackhole === true, JSON.stringify(h))
+  g.bankDown = [true, true, true]
+  h = Game.shotHints(g)
+  check("靶组打光后只指黑洞", h.target === undefined && h.blackhole === true, JSON.stringify(h))
+  g.missionIndex = 2                    // COSMIC PLAGUE: two uplink runs
+  g.missionArmed = false
+  g.missionActive = true
+  g.progress = ({})
+  h = Game.shotHints(g)
+  check("任务中点亮 UPLINK", h.rampRight === true && h.target === undefined, JSON.stringify(h))
+  g.progress.rampRight = 2
+  h = Game.shotHints(g)
+  check("目标完成后灯灭", h.rampRight === undefined, JSON.stringify(h))
+  g.multiballActive = true
+  h = Game.shotHints(g)
+  check("多球时点亮 WORMHOLE 奖分", h.wormhole === true)
+}
+
 console.log("多球")
 {
   const { T, W } = buildWorld(TableSpec, Physics)

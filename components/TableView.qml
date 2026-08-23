@@ -13,6 +13,9 @@ Item {
   property real k: 1                 // pixels per table unit
   property bool showColliders: false
   property real ballGlow: 1
+  property var hints: ({})           // { hintId: true } — which shots are lit
+  property bool multiball: false     // tints ball halos and trails magenta
+  property real plungerKick: 0       // recoil animation on launch
 
   onKChanged: floor.requestPaint()
   onTableChanged: floor.requestPaint()
@@ -443,6 +446,7 @@ Item {
           Behavior on color { ColorAnimation { duration: 140 } }
         }
         Text {
+          textFormat: Text.PlainText
           anchors.centerIn: parent
           text: spec.letter
           color: parent.lit ? Neon.lime : Qt.alpha(Neon.cyan, 0.55)
@@ -461,7 +465,7 @@ Item {
       width: view.table ? view.u(view.table.plunger.laneRight - view.table.plunger.laneLeft - 6) : 0
       height: view.u(16)
       x: view.table ? view.u(view.table.plunger.laneLeft + 3) : 0
-      y: view.table ? view.u(view.table.plunger.y) + view.u(charge * 26) : 0
+      y: view.table ? view.u(view.table.plunger.y) + view.u(charge * 26) - view.u(plungerKick * 20) : 0
       radius: view.u(4)
       color: Qt.alpha(Neon.amber, 0.25 + charge * 0.5)
       border.width: Math.max(1, view.u(1.4))
@@ -493,6 +497,8 @@ Item {
         readonly property var spec: index === 0 ? view.table.flippers.left : view.table.flippers.right
         property real angle: 0
         property real hit: 0
+        property bool live: true
+        opacity: live ? 1 : 0.35          // dead flippers on tilt read as dead
         width: view.u(spec.len + spec.w)
         height: view.u(spec.w * 2 + 4)
         x: view.u(spec.px)
@@ -567,6 +573,57 @@ Item {
       }
     }
 
+    // ---- shot-guidance lights: a pulsing ring at every shot the table is
+    // asking for right now. Lit by Game.shotHints(), synced once a frame.
+    Repeater {
+      id: hintRep
+      model: view.table ? view.table.hintSpots.length : 0
+
+      Item {
+        required property int index
+        readonly property var spec: view.table.hintSpots[index]
+        readonly property bool on: view.hints && view.hints[spec.id] === true
+        readonly property color tint: Neon[spec.color] || Neon.cyan
+        x: view.u(spec.x) - width / 2
+        y: view.u(spec.y) - height / 2
+        width: view.u(58)
+        height: width
+        visible: on
+
+        SequentialAnimation on scale {
+          loops: Animation.Infinite
+          running: parent.on
+          NumberAnimation { to: 1.22; duration: 460; easing.type: Easing.OutCubic }
+          NumberAnimation { to: 0.88; duration: 460; easing.type: Easing.InCubic }
+        }
+        SequentialAnimation on opacity {
+          loops: Animation.Infinite
+          running: parent.on
+          NumberAnimation { to: 0.35; duration: 460 }
+          NumberAnimation { to: 1; duration: 460 }
+        }
+
+        Rectangle {
+          anchors.centerIn: parent
+          width: parent.width * 0.62
+          height: width
+          radius: width / 2
+          color: "transparent"
+          border.width: Math.max(1, view.u(2))
+          border.color: Qt.alpha(parent.tint, 0.85)
+        }
+        Rectangle {
+          anchors.centerIn: parent
+          width: parent.width * 0.92
+          height: width
+          radius: width / 2
+          color: "transparent"
+          border.width: Math.max(1, view.u(1.2))
+          border.color: Qt.alpha(parent.tint, 0.3)
+        }
+      }
+    }
+
     // ---- balls
     Repeater {
       id: ballRep
@@ -584,14 +641,17 @@ Item {
         x: view.u(bx) - width / 2
         y: view.u(by) - height / 2
 
-        // Speed halo: the faster it goes the harder it burns.
+        // Speed halo: the faster it goes the harder it burns; multiball burns
+        // magenta so the extra balls read at a glance.
         Rectangle {
           anchors.fill: parent
           anchors.margins: -view.u(6)
           radius: width / 2
           color: "transparent"
           border.width: Math.max(1, view.u(1.4))
-          border.color: Qt.alpha(Neon.cyan, 0.14 + parent.speedFrac * 0.5)
+          border.color: view.multiball
+            ? Qt.alpha(Neon.magenta, 0.2 + parent.speedFrac * 0.6)
+            : Qt.alpha(Neon.cyan, 0.14 + parent.speedFrac * 0.5)
         }
         Rectangle {
           anchors.fill: parent
@@ -672,6 +732,7 @@ Item {
       if (!it) continue
       it.angle = W.flippers[i].angle
       it.hit = W.flippers[i].hit
+      it.live = W.flippers[i].live !== false
     }
 
     for (i = 0; i < bumperRep.count; i++) {
@@ -730,6 +791,7 @@ Item {
         ghost.frac = frac
         ghost.x = view.u(pt[0]) - ghost.width / 2
         ghost.y = view.u(pt[1]) - ghost.height / 2
+        ghost.color = view.multiball ? Neon.magenta : Neon.cyan
         ghost.opacity = frac * 0.38 * Math.min(1, sp / 900)
       }
     }
@@ -739,6 +801,11 @@ Item {
 
   function repaintFloor() { floor.requestPaint() }
   function setCharge(v) { plunger.charge = v }
+  function setHints(h) { view.hints = h }
+  function kickPlunger() { view.plungerKick = 1 }
+  function decayKick(dt) {
+    if (view.plungerKick > 0) view.plungerKick = Math.max(0, view.plungerKick - dt * 7)
+  }
   function setHoleArmed(armed) {
     var it = holeRep.itemAt(0)
     if (it) it.armed = armed

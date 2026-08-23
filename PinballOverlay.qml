@@ -8,6 +8,7 @@ import "Physics.js" as Physics
 import "Table.js" as TableSpec
 import "Game.js" as Game
 import "Neon.js" as Neon
+import "Safe.js" as Safe
 import "components"
 
 // NEON CADET — a full pinball table on the Omarchy shell overlay layer.
@@ -52,7 +53,8 @@ Item {
   property real shakeX: 0
   property real shakeY: 0
   property real flashLevel: 0
-  property double lastSfx: 0
+  property var lastSfxAt: ({})      // per-sound throttle, not a global one
+  property real autoLaunchAt: 0     // ball save re-serve fires at this time
 
   // Mirrors of game state: bindings cannot watch a plain JS object, so the
   // frame loop copies out the few fields the view needs to react to.
@@ -105,6 +107,7 @@ Item {
     root.world.balls = [b]
     root.charge = 0
     root.charging = false
+    root.autoLaunchAt = 0
     root.ballReady = true
     for (var i = 0; i < root.world.flippers.length; i++) root.world.flippers[i].live = true
   }
@@ -121,7 +124,25 @@ Item {
     Game.launched(root.game, root.charge)
     sfx("launch")
     kick(0, 3)
+    tableView.kickPlunger()
     root.charge = 0
+  }
+
+  // The ball save's second half: the table serves the ball back and fires it
+  // out again itself, at three-quarter power, like a real autolaunch.
+  function autoRelaunch() {
+    if (!root.world || !root.world.balls.length) { root.autoLaunchAt = 0; return }
+    var b = root.world.balls[0]
+    if (!b || b.mode !== "free") { root.autoLaunchAt = root.world.time + 0.25; return }
+    b.vy = -(1500 + 2900 * 0.72)
+    b.vx = 0
+    b.launched = true
+    root.ballReady = false
+    root.charging = false
+    sfx("launch")
+    kick(0, 3)
+    tableView.kickPlunger()
+    root.autoLaunchAt = 0
   }
 
   // ----------------------------------------------------------------- effects
@@ -133,9 +154,12 @@ Item {
 
   function sfx(name) {
     if (!root.soundWanted) return
+    // Throttled per sound, not across all of them: a bumper and a slingshot
+    // landing together used to eat one of the two, and feedback that only
+    // sometimes arrives is worse than none.
     var now = Date.now()
-    if (now - root.lastSfx < 140) return
-    root.lastSfx = now
+    if (root.lastSfxAt[name] && now - root.lastSfxAt[name] < 120) return
+    root.lastSfxAt[name] = now
     var file = ""
     switch (name) {
     case "launch": file = "message.oga"; break
@@ -271,11 +295,21 @@ Item {
         root.game.multiballActive = false
         Game.say(root.game, "MULTIBALL OVER")
       }
+      tableView.multiball = root.game.multiballActive
+      tableView.setHints(Game.shotHints(root.game))
 
       if (root.game.state === "play" && Physics.activeBalls(root.world) === 0) {
-        root.game.state = "drained"
-        root.drainAt = root.world.time
+        // A drain inside the ball-save window comes straight back out; the
+        // game state never leaves "play", so the mission and its clock carry on.
+        if (Game.ballSaved(root.game)) {
+          serveBall()
+          root.autoLaunchAt = root.world.time + 0.8
+        } else {
+          root.game.state = "drained"
+          root.drainAt = root.world.time
+        }
       }
+      if (root.autoLaunchAt > 0 && root.world.time >= root.autoLaunchAt) autoRelaunch()
       if (root.game.state === "drained" && root.world.time - root.drainAt > 1.1) {
         var outcome = Game.endBall(root.game)
         if (outcome === "next") serveBall()
@@ -297,6 +331,7 @@ Item {
     root.rankNow = Game.rankName(root.game)
 
     tableView.setCharge(root.charge)
+    tableView.decayKick(step)
     tableView.setHoleArmed(root.game.missionArmed)
     tableView.sync(step)
     hud.refresh(root.game, root.stats)
@@ -318,27 +353,60 @@ Item {
     onTriggered: root.frame(frameTime)
   }
 
+  // The stats file is read through a bounded helper rather than FileView,
+  // because FileView would hand the whole file to the shell before any cap
+  // could apply -- and this overlay is keepLoaded, so it is resident for the
+  // whole session. See Safe.readCommand. The FileView below stays only as a
+  // change notifier and never retains content.
+  Process {
+    id: statsReader
+    command: Safe.readCommand(root.statsPath, Safe.LIMITS.document)
+    stdout: StdioCollector {
+      onStreamFinished: root.stats = Game.parseStats(Safe.capDocument(this.text, Safe.LIMITS.document))
+    }
+    // No file yet is the normal first-run case, not something to log.
+    stderr: StdioCollector {}
+  }
+
+  function reloadStats() {
+    statsReader.running = false
+    statsReader.running = true
+  }
+
   FileView {
-    id: statsFile
     path: root.statsPath
     watchChanges: true
+    // preload:false and blockAllReads together are what keep this a pure
+    // notifier: without preload:false the view reads the file in full the
+    // moment the path is assigned, before blockAllReads reaches the C++ side,
+    // so a shell started with an already-huge file would still retain it.
+    preload: false
+    blockAllReads: true
     printErrors: false
-    onLoaded: root.stats = Game.parseStats(text())
-    onFileChanged: reload()
-    onLoadFailed: root.stats = Game.parseStats("")
+    onFileChanged: root.reloadStats()
   }
+
+  // A watch established for a file that does not exist yet never fires, so
+  // read once at startup as well.
+  Component.onCompleted: root.reloadStats()
 
   // ------------------------------------------------------- overlay lifecycle
 
+  // A summon payload carries JSON from any local process, so it is bounded
+  // before it is parsed and every field is checked rather than taken: the
+  // font family is handed straight to Qt, and balls per game sizes a game.
   function open(payloadJson) {
     var payload = ({})
-    try { payload = JSON.parse(payloadJson || "{}") } catch (e) { payload = ({}) }
-    if (payload.fontFamily) root.fontFamily = payload.fontFamily
+    try { payload = JSON.parse(Safe.capDocument(payloadJson || "{}", Safe.LIMITS.payload) || "{}") }
+    catch (e) { payload = ({}) }
+    if (!payload || typeof payload !== "object") payload = ({})
+    var family = Safe.bounded(payload.fontFamily, Safe.LIMITS.fontFamily)
+    if (family !== "") root.fontFamily = family
     if (payload.sound !== undefined) root.soundWanted = payload.sound !== false
     var balls = Number(payload.balls)
     if (isFinite(balls) && balls >= 1 && balls <= 9) root.ballsPerGame = Math.round(balls)
 
-    statsFile.reload()
+    root.reloadStats()
     // A game left mid-ball is picked back up; only a finished or missing one
     // starts fresh. Quitting to answer a message should not cost a ball.
     if (!root.game || root.game.state === "over" || payload.restart === true) newGame()
@@ -457,6 +525,7 @@ Item {
 
         // Big event text, right over the playfield like the real thing.
         Text {
+          textFormat: Text.PlainText
           anchors.centerIn: parent
           anchors.verticalCenterOffset: -parent.height * 0.12
           text: root.bigText
@@ -480,6 +549,7 @@ Item {
           spacing: Math.round(parent.width * 0.03)
 
           Text {
+            textFormat: Text.PlainText
             text: root.ballReady ? "HOLD SPACE" : ""
             color: Qt.alpha(Neon.amber, 0.9)
             font.family: root.fontFamily
@@ -555,6 +625,7 @@ Item {
         spacing: Math.round(panel.height * 0.02)
 
         Text {
+          textFormat: Text.PlainText
           anchors.horizontalCenter: parent.horizontalCenter
           text: root.paused ? "PAUSED" : "GAME OVER"
           color: Neon.magenta
@@ -566,6 +637,7 @@ Item {
           styleColor: Qt.alpha(Neon.cyan, 0.7)
         }
         Text {
+          textFormat: Text.PlainText
           anchors.horizontalCenter: parent.horizontalCenter
           visible: root.game !== null
           text: Game.formatScore(root.scoreNow) + "   ·   " + root.rankNow
@@ -574,6 +646,7 @@ Item {
           font.pixelSize: Math.round(panel.height * 0.035)
         }
         Text {
+          textFormat: Text.PlainText
           anchors.horizontalCenter: parent.horizontalCenter
           visible: !root.paused && root.gameState === "over" && Game.highScore(root.stats) <= root.scoreNow
           text: "NEW HIGH SCORE"
@@ -583,6 +656,7 @@ Item {
           font.bold: true
         }
         Text {
+          textFormat: Text.PlainText
           anchors.horizontalCenter: parent.horizontalCenter
           text: root.paused ? "P to resume · ESC to leave"
                             : "SPACE or F2 for a new game · ESC to leave"
@@ -607,8 +681,9 @@ Item {
 
       function shove(dx, dy) {
         if (!root.world || !root.game || root.paused) return
+        if (root.game.tilted) return
         Physics.nudge(root.world, dx, dy, 260)
-        root.kick(dx * 7, dy * 7 - 2)
+        root.kick(dx * 9, dy * 9 - 2)
         Game.nudge(root.game)
       }
 

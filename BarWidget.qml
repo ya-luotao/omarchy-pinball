@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs.Commons
 import qs.Ui
 import "Game.js" as Game
+import "Safe.js" as Safe
 
 // Bar widget: a small plunger-and-ball glyph. Click for the score board and
 // the coin slot; middle-click drops straight into a game.
@@ -61,17 +62,44 @@ Panel {
 
   // A watch established while the file does not exist yet never fires, so the
   // board is reloaded every time it is actually looked at.
-  onOpenedChanged: if (opened) statsFile.reload()
+  onOpenedChanged: if (opened) root.reloadStats()
+
+  // The stats file is read through a bounded helper rather than FileView,
+  // because FileView would hand the whole file to the shell before any cap
+  // could apply -- and this widget lives in the bar for the whole session.
+  // See Safe.readCommand. The FileView below stays only as a change notifier
+  // and never retains content.
+  Process {
+    id: statsReader
+    command: Safe.readCommand(root.statsPath, Safe.LIMITS.document)
+    stdout: StdioCollector {
+      onStreamFinished: root.stats = Game.parseStats(Safe.capDocument(this.text, Safe.LIMITS.document))
+    }
+    // No file yet is the normal first-run case, not something to log.
+    stderr: StdioCollector {}
+  }
+
+  function reloadStats() {
+    statsReader.running = false
+    statsReader.running = true
+  }
 
   FileView {
-    id: statsFile
     path: root.statsPath
     watchChanges: true
+    // preload:false and blockAllReads together are what keep this a pure
+    // notifier: without preload:false the view reads the file in full the
+    // moment the path is assigned, before blockAllReads reaches the C++ side,
+    // so a bar started with an already-huge file would still retain it.
+    preload: false
+    blockAllReads: true
     printErrors: false
-    onLoaded: root.stats = Game.parseStats(text())
-    onFileChanged: reload()
-    onLoadFailed: root.stats = Game.parseStats("")
+    onFileChanged: root.reloadStats()
   }
+
+  // A watch established for a file that does not exist yet never fires, so
+  // read once at startup as well.
+  Component.onCompleted: root.reloadStats()
 
   IpcHandler {
     target: root.ipcTarget
@@ -204,6 +232,7 @@ Panel {
           }
 
           Text {
+            textFormat: Text.PlainText
             visible: !root.stats.best || root.stats.best.length === 0
             text: "No games logged yet — middle-click to launch."
             color: root.dim
@@ -221,6 +250,7 @@ Panel {
               spacing: Style.space(8)
 
               Text {
+                textFormat: Text.PlainText
                 width: Style.space(18)
                 text: (index + 1) + "."
                 color: root.dim
@@ -228,6 +258,7 @@ Panel {
                 font.pixelSize: Style.font.bodySmall
               }
               Text {
+                textFormat: Text.PlainText
                 width: Style.space(78)
                 text: Game.formatScore(modelData.score)
                 color: index === 0 ? Color.accent : root.foreground
@@ -236,6 +267,7 @@ Panel {
                 horizontalAlignment: Text.AlignRight
               }
               Text {
+                textFormat: Text.PlainText
                 text: Game.RANKS[Math.min(modelData.rank || 0, Game.RANKS.length - 1)]
                 color: root.dim
                 font.family: root.fontFamily
@@ -297,6 +329,7 @@ Panel {
         }
 
         Text {
+          textFormat: Text.PlainText
           width: parent.width
           text: "In game: SPACE plunger · Z and / flippers · X . nudge · F2 new · P pause · ESC leave (the table keeps your ball)"
           color: root.dim

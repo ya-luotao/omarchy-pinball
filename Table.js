@@ -294,6 +294,21 @@ function build() {
     // swallowed on the frame it appeared. Measured clearance now exceeds a
     // ball's diameter at both.
     multiballSpawns: [[240, 240], [100, 360]],
+    // Anchors for the shot-guidance lights. Game.shotHints() lights a spot by
+    // id and the overlay pulses a ring there, so a player mid-mission can read
+    // the next shot off the playfield instead of off the HUD.
+    hintSpots: [
+      { id: "blackhole", x: 250, y: 500, color: "lime" },
+      { id: "wormhole", x: 360, y: 420, color: "magenta" },
+      { id: "rampLeft", x: 110, y: 640, color: "magenta" },
+      { id: "rampRight", x: 306, y: 626, color: "magenta" },
+      { id: "orbit", x: 50, y: 262, color: "cyan" },
+      { id: "target", x: 112, y: 498, color: "amber" },
+      { id: "node", x: 420, y: 419, color: "lime" },
+      { id: "spinner", x: 51, y: 330, color: "ice" },
+      { id: "data", x: 250, y: 162, color: "lime" },
+      { id: "skill", x: 260, y: 86, color: "lime" }
+    ],
     labels: [
       { x: 60, y: 425, text: "FIREWALL", angle: -90, size: 15 },
       { x: 250, y: 545, text: "BLACK HOLE", size: 13 },

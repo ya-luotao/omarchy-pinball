@@ -101,6 +101,8 @@ function newGame(opts) {
     counters: ({ bumper: 0, spin: 0, rampLeft: 0, rampRight: 0, blackhole: 0, wormhole: 0, node: 0, target: 0 }),
     lastRamp: "",
     ballAge: 0,
+    ballSaveLeft: 0,          // seconds of ball save left on this ball
+    savesUsed: 0,
     skillLive: false,
     jackpotLive: false,
     multiballActive: false,
@@ -400,6 +402,35 @@ function handleEvent(game, ev) {
 
 // -------------------------------------------------------------------- clock
 
+// Ball save: the first seconds of a fresh ball are on the house. A ball lost
+// to a bad plunge or a first unlucky bounce comes straight back instead of
+// costing the ball -- the same courtesy every modern machine extends, and the
+// difference between a table that teaches and one that just punishes.
+var BALL_SAVE_TIME = 8
+
+function launched(game, charge) {
+  game.state = "play"
+  game.skillLive = true
+  game.ballSaveLeft = BALL_SAVE_TIME
+  say(game, "LAUNCH " + Math.round(charge * 100) + "%")
+}
+
+function ballSaveActive(game) {
+  return !game.tilted && game.ballSaveLeft > 0
+}
+
+// Called by the overlay when the last ball drains while the save is lit. The
+// state stays "play" -- the overlay re-serves and auto-launches; the clock
+// keeps running so one drain cannot buy eight more seconds.
+function ballSaved(game) {
+  if (!ballSaveActive(game)) return false
+  game.savesUsed++
+  say(game, "BALL SAVED", "good")
+  shout(game, "BALL SAVED", 1.6)
+  request(game, "sfx", { name: "complete" })
+  return true
+}
+
 function tick(game, dt) {
   if (game.bigTextLeft > 0) game.bigTextLeft = Math.max(0, game.bigTextLeft - dt)
   if (game.flash > 0) game.flash = Math.max(0, game.flash - dt * 2.2)
@@ -410,6 +441,7 @@ function tick(game, dt) {
   if (game.tilt > 0 && !game.tilted) game.tilt = Math.max(0, game.tilt - dt * 0.34)
   if (game.state !== "play") return
   game.ballAge += dt
+  if (game.ballSaveLeft > 0) game.ballSaveLeft -= dt
   if (game.skillLive && game.ballAge > 6) game.skillLive = false
   if (game.missionActive && game.missionTimeLeft > 0) {
     game.missionTimeLeft -= dt
@@ -446,6 +478,7 @@ function beginBall(game) {
   game.tilt = 0
   game.tilted = false
   game.ballAge = 0
+  game.ballSaveLeft = 0
   game.skillLive = false
   game.combo = 0
   game.comboLeft = 0
@@ -457,12 +490,6 @@ function beginBall(game) {
   // happened about once in a dozen games, which left eight of the nine
   // missions and most of the rank ladder as content nobody would ever see.
   say(game, "BALL " + game.ball + " — PULL THE PLUNGER")
-}
-
-function launched(game, charge) {
-  game.state = "play"
-  game.skillLive = true
-  say(game, "LAUNCH " + Math.round(charge * 100) + "%")
 }
 
 function bonusValue(game) {
@@ -505,6 +532,42 @@ function endBall(game) {
   return "over"
 }
 
+// ---------------------------------------------------------------- shot lights
+
+// Which shots the table is asking for right now, as { hintId: true }. The
+// overlay paints a pulsing ring at each lit spot: the same trick a real
+// machine uses to make nine missions readable at speed.
+var HINT_FOR_GOAL = {
+  target: ["target"], bank: ["target"], orbit: ["orbit"],
+  rampLeft: ["rampLeft"], rampRight: ["rampRight"],
+  data: ["data"], spin: ["spinner"], node: ["node"],
+  blackhole: ["blackhole"], wormhole: ["wormhole"]
+}
+
+function shotHints(game) {
+  var h = ({})
+  if (game.state === "over" || game.tilted) return h
+  if (game.skillLive) h.skill = true
+  var i, ids
+  if (game.missionActive) {
+    var m = mission(game)
+    for (i = 0; i < m.goals.length; i++) {
+      var g = m.goals[i]
+      if ((game.progress[g.key] || 0) >= g.count) continue
+      ids = HINT_FOR_GOAL[g.key]
+      if (ids) for (var k = 0; k < ids.length; k++) h[ids[k]] = true
+    }
+    // A jackpot shot outranks everything else while multiball runs.
+    if (game.multiballActive) h.wormhole = true
+  } else {
+    // No mission live: the loop is knock the firewall down, shoot the hole.
+    // The hole always launches, so it never goes dark.
+    if (!bankState(game)) h.target = true
+    h.blackhole = true
+  }
+  return h
+}
+
 // ------------------------------------------------------------------- HUD bits
 
 function missionLines(game) {
@@ -541,16 +604,54 @@ function missionHint(game) {
 
 // --------------------------------------------------------------- persistence
 
+// The stats file is the one document this plugin reads that it did not
+// necessarily write: any local process can garble it, and it outlives every
+// upgrade. So nothing in it is trusted on the way in. Numbers are clamped to
+// the range the game can actually produce -- a rank of 1e9 indexes past the
+// ladder, a NaN score sorts the whole board into garbage, and both reach a
+// text sink -- and the date is only kept if it has the exact shape this
+// plugin writes. Anything else is the default, which is what a broken file
+// should read as anyway. Callers hand the raw text through Safe.capDocument
+// first, so an oversized file never reaches the parser at all.
+var STATS_KEEP = 8
+var SCORE_MAX = 1e12
+var COUNT_MAX = 1e9
+
+function statsNumber(value, min, max, fallback) {
+  var n = Number(value)
+  if (!isFinite(n)) return fallback
+  n = Math.round(n)
+  return n < min ? min : (n > max ? max : n)
+}
+
+function statsDate(value) {
+  var d = String(value === undefined || value === null ? "" : value)
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : ""
+}
+
 function parseStats(raw) {
   var s = { best: [], games: 0, bestRank: 0, missions: 0 }
   if (!raw) return s
   try {
     var p = JSON.parse(raw)
     if (p && typeof p === "object") {
-      if (Array.isArray(p.best)) s.best = p.best.slice(0, 8)
-      if (isFinite(p.games)) s.games = p.games
-      if (isFinite(p.bestRank)) s.bestRank = p.bestRank
-      if (isFinite(p.missions)) s.missions = p.missions
+      if (Array.isArray(p.best)) {
+        for (var i = 0; i < p.best.length && s.best.length < STATS_KEEP; i++) {
+          var e = p.best[i]
+          if (!e || typeof e !== "object") continue
+          s.best.push({
+            score: statsNumber(e.score, 0, SCORE_MAX, 0),
+            rank: statsNumber(e.rank, 0, RANKS.length - 1, 0),
+            date: statsDate(e.date)
+          })
+        }
+        // A hand-edited file can be out of order; the board and highScore()
+        // both read best[0] as the best run.
+        s.best.sort(function (a, b) { return b.score - a.score })
+      }
+      s.games = statsNumber(p.games, 0, COUNT_MAX, 0)
+      s.bestRank = statsNumber(p.bestRank, 0, RANKS.length - 1, 0)
+      s.missions = statsNumber(p.missions, 0, COUNT_MAX, 0)
     }
   } catch (e) { /* a corrupt file is the same as no file */ }
   return s
@@ -558,9 +659,9 @@ function parseStats(raw) {
 
 function recordGame(stats, game, dateKey) {
   var s = { best: (stats.best || []).slice(), games: (stats.games || 0) + 1, bestRank: stats.bestRank || 0, missions: stats.missions || 0 }
-  s.best.push({ score: game.score, rank: game.rank, date: dateKey })
+  s.best.push({ score: game.score, rank: game.rank, date: statsDate(dateKey) })
   s.best.sort(function (a, b) { return b.score - a.score })
-  s.best = s.best.slice(0, 8)
+  s.best = s.best.slice(0, STATS_KEEP)
   s.bestRank = Math.max(s.bestRank, game.rank)
   s.missions += game.missionIndex
   return s

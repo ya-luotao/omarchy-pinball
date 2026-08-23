@@ -164,7 +164,7 @@ function makeFlipper(cfg) {
   var f = {
     id: "flipper", side: 1,
     px: 0, py: 0, len: 88, w: 7, r0: 6,
-    rest: 0.47, up: -0.55, omegaMax: 26, e: 0.42,
+    rest: 0.47, up: -0.55, omegaMax: 26, returnScale: 0.45, e: 0.42,
     angle: 0, omega: 0, pressed: false, hit: 0, live: true
   }
   if (cfg) for (var k in cfg) f[k] = cfg[k]
@@ -173,9 +173,15 @@ function makeFlipper(cfg) {
 }
 
 function stepFlipper(f, h) {
-  var target = (f.pressed && f.live) ? f.up : f.rest
+  var up = f.pressed && f.live
+  var target = up ? f.up : f.rest
   var diff = target - f.angle
-  var maxStep = f.omegaMax * h
+  // The stroke is asymmetric on purpose: a solenoid snaps the flipper up at
+  // full speed, but it only falls back at the pace gravity gives it. A
+  // symmetric flipper catches the ball on the way down as hard as it fires it
+  // up, which reads as wrong in the hand -- and trapping is half the game.
+  var rate = up ? f.omegaMax : f.omegaMax * (f.returnScale === undefined ? 0.5 : f.returnScale)
+  var maxStep = rate * h
   var step = diff > maxStep ? maxStep : (diff < -maxStep ? -maxStep : diff)
   f.omega = h > 0 ? step / h : 0
   f.angle += step

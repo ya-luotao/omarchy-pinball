@@ -27,13 +27,20 @@ Item {
   property var goals: []
   property var lines: []
   property int lineCount: 0
+  property real shownScore: 0       // lags the true score so it rolls up
 
   function px(v) { return Math.max(8, Math.round(v * hud.uiScale)) }
 
   function refresh(game, stats) {
     if (!game) return
-    scoreText = Game.formatScore(game.score)
+    // The score rolls up to its target instead of snapping there, like a real
+    // reel counter -- refresh() runs every frame, so the easing lives here.
+    if (game.score < shownScore || game.score - shownScore > game.score * 0.5) shownScore = game.score
+    else if (shownScore < game.score)
+      shownScore = Math.min(game.score, shownScore + Math.max(1, (game.score - shownScore) * 0.16))
+    scoreText = Game.formatScore(shownScore)
     ballText = game.ball + " / " + game.ballsTotal + (game.extraBalls > 0 ? "  +" + game.extraBalls : "")
+      + (game.ballSaveLeft > 0 && game.state === "play" ? "  SAVE" : "")
     rankText = Game.rankName(game)
     rankIndex = game.rank
     multText = "x" + game.multiplier
@@ -78,6 +85,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
       }
       Text {
+        textFormat: Text.PlainText
         text: "NEON CADET"
         color: Neon.ice
         font.family: hud.fontFamily
@@ -103,6 +111,7 @@ Item {
         spacing: hud.px(2)
 
         Text {
+          textFormat: Text.PlainText
           text: "SCORE"
           color: Qt.alpha(Neon.cyan, 0.7)
           font.family: hud.fontFamily
@@ -110,6 +119,7 @@ Item {
           font.letterSpacing: hud.px(3)
         }
         Text {
+          textFormat: Text.PlainText
           width: parent.width
           text: hud.scoreText
           color: Neon.ice
@@ -121,6 +131,7 @@ Item {
           styleColor: Qt.alpha(Neon.cyan, 0.45)
         }
         Text {
+          textFormat: Text.PlainText
           width: parent.width
           text: "BEST " + Game.formatScore(hud.highScore)
           color: Qt.alpha(Neon.steel, 0.9)
@@ -156,6 +167,7 @@ Item {
             anchors.centerIn: parent
             spacing: 0
             Text {
+              textFormat: Text.PlainText
               anchors.horizontalCenter: parent.horizontalCenter
               text: modelData.k
               color: Qt.alpha(modelData.c, 0.75)
@@ -164,6 +176,7 @@ Item {
               font.letterSpacing: hud.px(1.5)
             }
             Text {
+              textFormat: Text.PlainText
               anchors.horizontalCenter: parent.horizontalCenter
               text: modelData.v
               color: modelData.c
@@ -194,6 +207,7 @@ Item {
         Row {
           width: parent.width
           Text {
+            textFormat: Text.PlainText
             width: parent.width - clock.width
             text: hud.missionName
             color: Neon.magenta
@@ -203,6 +217,7 @@ Item {
             elide: Text.ElideRight
           }
           Text {
+            textFormat: Text.PlainText
             id: clock
             text: hud.missionClock
             color: hud.missionClock !== "" ? Neon.red : "transparent"
@@ -212,6 +227,7 @@ Item {
           }
         }
         Text {
+          textFormat: Text.PlainText
           width: parent.width
           text: hud.missionHint
           color: Qt.alpha(Neon.steel, 0.95)
@@ -229,6 +245,7 @@ Item {
             spacing: hud.px(6)
 
             Text {
+              textFormat: Text.PlainText
               width: hud.px(92)
               text: modelData.label
               color: modelData.done ? Neon.lime : Qt.alpha(Neon.ice, 0.85)
@@ -252,6 +269,7 @@ Item {
               }
             }
             Text {
+              textFormat: Text.PlainText
               text: modelData.have + "/" + modelData.need
               color: Qt.alpha(Neon.steel, 0.95)
               font.family: hud.fontFamily
@@ -268,6 +286,7 @@ Item {
       spacing: hud.px(3)
 
       Text {
+        textFormat: Text.PlainText
         text: "RANK"
         color: Qt.alpha(Neon.cyan, 0.7)
         font.family: hud.fontFamily
@@ -294,6 +313,7 @@ Item {
             color: current ? Neon.lime : (earned ? Qt.alpha(Neon.lime, 0.5) : Qt.alpha(Neon.steel, 0.25))
           }
           Text {
+            textFormat: Text.PlainText
             text: modelData
             color: current ? Neon.lime : (earned ? Qt.alpha(Neon.ice, 0.7) : Qt.alpha(Neon.steel, 0.4))
             font.family: hud.fontFamily
@@ -310,6 +330,7 @@ Item {
       spacing: hud.px(3)
 
       Text {
+        textFormat: Text.PlainText
         text: hud.tilted ? "TILT — FLIPPERS DEAD" : "TILT"
         color: hud.tilted ? Neon.red : Qt.alpha(Neon.cyan, 0.7)
         font.family: hud.fontFamily
@@ -341,6 +362,7 @@ Item {
         model: hud.lines
 
         Text {
+          textFormat: Text.PlainText
           required property var modelData
           required property int index
           width: col.width
@@ -371,6 +393,7 @@ Item {
       color: Qt.alpha(Neon.cyan, 0.25)
     }
     Text {
+      textFormat: Text.PlainText
       width: parent.width
       text: "SPACE plunger · Z / left flip · / right flip\nX . nudge · F2 new game · P pause · ESC quit"
       color: Qt.alpha(Neon.steel, 0.8)
