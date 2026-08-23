@@ -1,0 +1,693 @@
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import QtQuick
+import qs.Commons
+import qs.Ui
+import "Physics.js" as Physics
+import "Table.js" as TableSpec
+import "Game.js" as Game
+import "Neon.js" as Neon
+import "components"
+
+// NEON CADET — a full pinball table on the Omarchy shell overlay layer.
+//
+// Summon with:
+//   omarchy-shell shell summon luotao.pinball '{}'
+//   omarchy-shell shell summon luotao.pinball '{"balls": 5, "sound": false}'
+//
+// SPACE holds and releases the plunger, Z and / are the flippers, X and . shove
+// the cabinet (three hard shoves and it tilts), F2 starts a fresh game, P
+// pauses, F3 shows the collision geometry, ESC leaves the game where it stands
+// so the next summon picks it back up.
+Item {
+  id: root
+
+  // Injected by the shell's panel loader. These must stay writable — declaring
+  // them readonly makes the injection throw before onLoaded finishes, and then
+  // every summon silently does nothing.
+  property var shell: null
+  property var manifest: null
+  property string omarchyPath: Quickshell.env("OMARCHY_PATH")
+  readonly property string statsPath: Quickshell.env("HOME") + "/.local/state/omarchy/pinball/stats.json"
+
+  property bool opened: false
+  property string fontFamily: Style.font.family
+  property var stats: Game.parseStats("")
+
+  property var table: null
+  property var world: null
+  property var game: null
+  property var rails: ({})
+
+  property bool paused: false
+  property bool soundWanted: true
+  property int ballsPerGame: 3
+  property bool showColliders: false
+
+  property bool charging: false
+  property real charge: 0
+  property bool ballReady: false
+
+  property real shakeX: 0
+  property real shakeY: 0
+  property real flashLevel: 0
+  property double lastSfx: 0
+
+  // Mirrors of game state: bindings cannot watch a plain JS object, so the
+  // frame loop copies out the few fields the view needs to react to.
+  property string gameState: "none"
+  property string bigText: ""
+  property real bigTextLeft: 0
+  property int scoreNow: 0
+  property string rankNow: "CADET"
+
+  // ------------------------------------------------------------------ set-up
+
+  function buildWorld() {
+    var T = TableSpec.build()
+    var W = Physics.makeWorld({
+      width: T.width, height: T.height,
+      ballRadius: T.ballRadius, drainY: T.drainY,
+      gravity: 1250, drag: 0.05
+    })
+    W.colliders = T.colliders
+    W.sensors = T.sensors
+    W.autoPlunge = T.autoPlunge
+    W.flippers = [Physics.makeFlipper(T.flippers.left), Physics.makeFlipper(T.flippers.right)]
+
+    // Ramps: the sensor at each mouth carries the rail the ball rides.
+    var made = ({})
+    for (var i = 0; i < T.rails.length; i++) {
+      var spec = T.rails[i]
+      made[spec.id] = Physics.makeRail(spec.id, spec.pts, spec.opts)
+    }
+    for (var s = 0; s < T.sensors.length; s++) {
+      var sen = T.sensors[s]
+      if (sen.railSpec) sen.rail = made[sen.railSpec]
+    }
+    root.rails = made
+    root.table = T
+    root.world = W
+  }
+
+  function newGame() {
+    buildWorld()
+    root.game = Game.newGame({ balls: root.ballsPerGame })
+    Game.beginBall(root.game)
+    serveBall()
+    root.paused = false
+  }
+
+  function serveBall() {
+    var T = root.table
+    var b = Physics.makeBall(T.plunger.ballX, T.plunger.ballY, T.ballRadius)
+    root.world.balls = [b]
+    root.charge = 0
+    root.charging = false
+    root.ballReady = true
+    for (var i = 0; i < root.world.flippers.length; i++) root.world.flippers[i].live = true
+  }
+
+  function launchBall() {
+    if (!root.ballReady || !root.world.balls.length) return
+    var b = root.world.balls[0]
+    if (b.mode !== "free") return
+    b.vy = -(1500 + 2900 * root.charge)
+    b.vx = 0
+    b.launched = true
+    root.ballReady = false
+    root.charging = false
+    Game.launched(root.game, root.charge)
+    sfx("launch")
+    kick(0, 3)
+    root.charge = 0
+  }
+
+  // ----------------------------------------------------------------- effects
+
+  function kick(x, y) {
+    root.shakeX += x
+    root.shakeY += y
+  }
+
+  function sfx(name) {
+    if (!root.soundWanted) return
+    var now = Date.now()
+    if (now - root.lastSfx < 140) return
+    root.lastSfx = now
+    var file = ""
+    switch (name) {
+    case "launch": file = "message.oga"; break
+    case "bumper": file = "bell.oga"; break
+    case "arm": file = "bell.oga"; break
+    case "complete": file = "complete.oga"; break
+    case "tilt": file = "dialog-warning.oga"; break
+    case "over": file = "dialog-error.oga"; break
+    default: return
+    }
+    Quickshell.execDetached([
+      "sh", "-c",
+      'f="/usr/share/sounds/freedesktop/stereo/$1"; [ -f "$f" ] || exit 0; ' +
+      'if command -v pw-play >/dev/null 2>&1; then exec pw-play "$f"; ' +
+      'elif command -v paplay >/dev/null 2>&1; then exec paplay "$f"; fi',
+      "sh", file
+    ])
+  }
+
+  // Each physics event gets a look as well as a score: sparks in the right
+  // colour, a shove of the cabinet when it deserves one.
+  function decorate(ev) {
+    switch (ev.tag) {
+    case "bumper":
+      tableView.burst(ev.x, ev.y, Neon.cyan, 7, 520)
+      kick((Math.random() - 0.5) * 3, 1.5)
+      break
+    case "sling":
+      tableView.burst(ev.x, ev.y, Neon.magenta, 5, 480)
+      kick((Math.random() - 0.5) * 2, 1)
+      break
+    case "target":
+      tableView.burst(ev.x, ev.y, Neon.amber, 9, 420)
+      break
+    case "node":
+      tableView.burst(ev.x, ev.y, Neon.lime, 6, 380)
+      break
+    case "flipper":
+      if (ev.impact > 900) tableView.burst(ev.x, ev.y, Neon.ice, 4, 300)
+      break
+    case "blackhole":
+    case "wormhole":
+      tableView.burst(ev.x, ev.y, Neon.violet, 16, 700)
+      kick(0, 4)
+      break
+    case "eject":
+      tableView.burst(ev.x, ev.y, Neon.magenta, 20, 900)
+      kick(0, 6)
+      break
+    case "rampLeftDone":
+    case "rampRightDone":
+      tableView.burst(ev.x, ev.y, Neon.magenta, 12, 560)
+      break
+    case "skill":
+      tableView.burst(ev.x, ev.y, Neon.lime, 24, 800)
+      root.flashLevel = 0.6
+      break
+    case "drain":
+      tableView.burst(ev.x, ev.y, Neon.red, 14, 500)
+      kick(0, 8)
+      break
+    case "clack":
+      tableView.burst(ev.x, ev.y, Neon.ice, 5, 340)
+      break
+    }
+  }
+
+  function runRequests() {
+    var reqs = root.game.requests
+    while (reqs.length) {
+      var r = reqs.shift()
+      switch (r.type) {
+      case "multiball":
+        startMultiball(r.count)
+        break
+      case "targetDown":
+        root.table.targets[r.index].active = false
+        break
+      case "targetReset":
+        for (var i = 0; i < root.table.targets.length; i++) root.table.targets[i].active = true
+        break
+      case "sfx":
+        sfx(r.name)
+        break
+      }
+    }
+  }
+
+  function startMultiball(count) {
+    var T = root.table
+    var want = Math.min(3, Math.max(2, count))
+    var extra = want - Physics.activeBalls(root.world)
+    for (var i = 0; i < extra && root.world.balls.length < 3; i++) {
+      var spot = T.multiballSpawns[i % T.multiballSpawns.length]
+      var b = Physics.makeBall(spot[0], spot[1], T.ballRadius)
+      b.vx = (Math.random() - 0.5) * 700
+      b.vy = -600
+      b.launched = true
+      root.world.balls.push(b)
+    }
+    root.game.multiballActive = true
+    Game.say(root.game, "MULTIBALL — 2X SCORING", "good")
+    Game.shout(root.game, "MULTIBALL", 2.0)
+    root.flashLevel = 0.8
+  }
+
+  // -------------------------------------------------------------- frame loop
+
+  property double drainAt: 0
+
+  function frame(dt) {
+    if (!root.opened || !root.world || !root.game) return
+    var step = Math.min(0.05, dt)
+
+    if (root.charging && root.ballReady) root.charge = Math.min(1, root.charge + step * 1.2)
+
+    if (!root.paused && root.game.state !== "over") {
+      Physics.stepWorld(root.world, step)
+      var evs = root.world.events
+      for (var i = 0; i < evs.length; i++) {
+        Game.handleEvent(root.game, evs[i])
+        decorate(evs[i])
+      }
+      evs.length = 0
+      Game.tick(root.game, step)
+      runRequests()
+
+      // Flippers die on tilt and wake up with the next ball.
+      var live = !root.game.tilted
+      for (var f = 0; f < root.world.flippers.length; f++) root.world.flippers[f].live = live
+
+      if (root.game.multiballActive && Physics.activeBalls(root.world) < 2) {
+        root.game.multiballActive = false
+        Game.say(root.game, "MULTIBALL OVER")
+      }
+
+      if (root.game.state === "play" && Physics.activeBalls(root.world) === 0) {
+        root.game.state = "drained"
+        root.drainAt = root.world.time
+      }
+      if (root.game.state === "drained" && root.world.time - root.drainAt > 1.1) {
+        var outcome = Game.endBall(root.game)
+        if (outcome === "next") serveBall()
+        else finishGame()
+      }
+    }
+
+    // Shake and flash decay on the render clock; both are pure decoration.
+    root.shakeX *= Math.max(0, 1 - step * 9)
+    root.shakeY *= Math.max(0, 1 - step * 9)
+    if (Math.abs(root.shakeX) < 0.05) root.shakeX = 0
+    if (Math.abs(root.shakeY) < 0.05) root.shakeY = 0
+    if (root.flashLevel > 0) root.flashLevel = Math.max(0, root.flashLevel - step * 2.4)
+
+    root.gameState = root.game.state
+    root.bigText = root.game.bigText
+    root.bigTextLeft = root.game.bigTextLeft
+    root.scoreNow = root.game.score
+    root.rankNow = Game.rankName(root.game)
+
+    tableView.setCharge(root.charge)
+    tableView.setHoleArmed(root.game.missionArmed)
+    tableView.sync(step)
+    hud.refresh(root.game, root.stats)
+  }
+
+  function finishGame() {
+    root.stats = Game.recordGame(root.stats, root.game, Qt.formatDateTime(new Date(), "yyyy-MM-dd"))
+    Quickshell.execDetached(Game.persistCommand(root.statsPath, root.stats))
+    sfx("over")
+    Quickshell.execDetached([
+      root.omarchyPath + "/bin/omarchy-notification-send",
+      "Neon Cadet — game over",
+      Game.formatScore(root.game.score) + " · " + Game.rankName(root.game)
+    ])
+  }
+
+  FrameAnimation {
+    running: root.opened && root.world !== null
+    onTriggered: root.frame(frameTime)
+  }
+
+  FileView {
+    id: statsFile
+    path: root.statsPath
+    watchChanges: true
+    printErrors: false
+    onLoaded: root.stats = Game.parseStats(text())
+    onFileChanged: reload()
+    onLoadFailed: root.stats = Game.parseStats("")
+  }
+
+  // ------------------------------------------------------- overlay lifecycle
+
+  function open(payloadJson) {
+    var payload = ({})
+    try { payload = JSON.parse(payloadJson || "{}") } catch (e) { payload = ({}) }
+    if (payload.fontFamily) root.fontFamily = payload.fontFamily
+    if (payload.sound !== undefined) root.soundWanted = payload.sound !== false
+    var balls = Number(payload.balls)
+    if (isFinite(balls) && balls >= 1 && balls <= 9) root.ballsPerGame = Math.round(balls)
+
+    statsFile.reload()
+    // A game left mid-ball is picked back up; only a finished or missing one
+    // starts fresh. Quitting to answer a message should not cost a ball.
+    if (!root.game || root.game.state === "over" || payload.restart === true) newGame()
+    root.paused = false
+    root.opened = true
+    Qt.callLater(function () { keys.forceActiveFocus() })
+  }
+
+  function close() {
+    root.opened = false
+    root.paused = true
+  }
+
+  function dismiss() {
+    close()
+    if (root.shell && typeof root.shell.hide === "function")
+      root.shell.hide((root.manifest && root.manifest.id) || "luotao.pinball")
+  }
+
+  function toggle() {
+    if (root.opened) dismiss()
+    else open("{}")
+  }
+
+  // ------------------------------------------------------------------ window
+
+  PanelWindow {
+    id: panel
+    visible: root.opened
+    anchors { top: true; bottom: true; left: true; right: true }
+    color: "transparent"
+    WlrLayershell.namespace: "pinball-table"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    exclusionMode: ExclusionMode.Ignore
+
+    readonly property real margin: Math.round(Math.min(width, height) * 0.03)
+    readonly property real hudWidth: Math.max(280, Math.min(420, width * 0.24))
+    readonly property real scaleK: root.table
+      ? Math.max(0.2, Math.min((width - hudWidth - margin * 3) / root.table.width,
+                               (height - margin * 2) / root.table.height))
+      : 1
+
+    Rectangle {
+      anchors.fill: parent
+      color: Neon.bg
+    }
+
+    // Backdrop: a receding grid, because a cyber cabinet needs a room to
+    // stand in.
+    Canvas {
+      anchors.fill: parent
+      renderTarget: Canvas.Image
+      renderStrategy: Canvas.Threaded
+      onPaint: {
+        var ctx = getContext("2d")
+        ctx.reset()
+        var g = ctx.createRadialGradient(width * 0.5, height * 0.42, 40, width * 0.5, height * 0.42, Math.max(width, height) * 0.7)
+        g.addColorStop(0, Neon.rgba(Neon.violet, 0.22))
+        g.addColorStop(0.55, Neon.rgba("#0a1030", 0.5))
+        g.addColorStop(1, Neon.rgba(Neon.bg, 1))
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, width, height)
+
+        ctx.strokeStyle = Neon.rgba(Neon.cyan, 0.07)
+        ctx.lineWidth = 1
+        var horizon = height * 0.24
+        for (var i = -14; i <= 14; i++) {
+          ctx.beginPath()
+          ctx.moveTo(width / 2 + i * width * 0.03, horizon)
+          ctx.lineTo(width / 2 + i * width * 0.24, height)
+          ctx.stroke()
+        }
+        var y = horizon
+        var gap = 6
+        while (y < height) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke()
+          gap *= 1.24
+          y += gap
+        }
+      }
+    }
+
+    Item {
+      id: stage
+      anchors.centerIn: parent
+      width: (root.table ? root.table.width * panel.scaleK : 0) + panel.hudWidth + panel.margin
+      height: root.table ? root.table.height * panel.scaleK : 0
+
+      // ---- cabinet + playfield
+      Item {
+        id: cabinet
+        width: root.table ? root.table.width * panel.scaleK : 0
+        height: parent.height
+        x: root.shakeX
+        y: root.shakeY
+
+        Rectangle {
+          anchors.fill: parent
+          anchors.margins: -Math.round(panel.margin * 0.4)
+          radius: Math.round(panel.margin * 0.5)
+          color: "#01030a"
+          border.width: 2
+          border.color: Qt.alpha(Neon.magenta, 0.55)
+        }
+
+        TableView {
+          id: tableView
+          anchors.fill: parent
+          table: root.table
+          world: root.world
+          k: panel.scaleK
+          showColliders: root.showColliders
+          onShowCollidersChanged: repaintFloor()
+        }
+
+        // Big event text, right over the playfield like the real thing.
+        Text {
+          anchors.centerIn: parent
+          anchors.verticalCenterOffset: -parent.height * 0.12
+          text: root.bigText
+          visible: root.bigTextLeft > 0
+          color: Neon.ice
+          font.family: root.fontFamily
+          font.pixelSize: Math.round(parent.width * 0.1)
+          font.bold: true
+          font.letterSpacing: Math.round(parent.width * 0.012)
+          style: Text.Outline
+          styleColor: Qt.alpha(Neon.magenta, 0.9)
+          opacity: Math.min(1, root.bigTextLeft * 1.6)
+          scale: 1 + Math.max(0, root.bigTextLeft - 1.2) * 0.5
+        }
+
+        // Tilt / plunger readouts along the bottom of the cabinet.
+        Row {
+          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.bottom: parent.bottom
+          anchors.bottomMargin: Math.round(parent.height * 0.012)
+          spacing: Math.round(parent.width * 0.03)
+
+          Text {
+            text: root.ballReady ? "HOLD SPACE" : ""
+            color: Qt.alpha(Neon.amber, 0.9)
+            font.family: root.fontFamily
+            font.pixelSize: Math.round(cabinet.width * 0.026)
+            font.bold: true
+          }
+          Rectangle {
+            width: Math.round(cabinet.width * 0.3)
+            height: Math.round(cabinet.width * 0.018)
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.ballReady
+            color: Qt.rgba(1, 1, 1, 0.06)
+            border.width: 1
+            border.color: Qt.alpha(Neon.amber, 0.5)
+
+            Rectangle {
+              width: parent.width * root.charge
+              height: parent.height
+              color: root.charge > 0.85 ? Neon.red : Neon.amber
+              opacity: 0.85
+            }
+          }
+        }
+      }
+
+      Hud {
+        id: hud
+        x: (root.table ? root.table.width * panel.scaleK : 0) + panel.margin
+        width: panel.hudWidth
+        height: parent.height
+        fontFamily: root.fontFamily
+        uiScale: Math.max(0.85, Math.min(1.35, panel.hudWidth / 320))
+        highScore: Game.highScore(root.stats)
+      }
+    }
+
+    // ---- full-screen flash on the loud moments
+    Rectangle {
+      anchors.fill: parent
+      color: Neon.ice
+      opacity: root.flashLevel * 0.18
+      visible: root.flashLevel > 0.01
+    }
+
+    // ---- CRT: scanlines and a vignette, drawn once and left alone
+    Canvas {
+      anchors.fill: parent
+      opacity: 0.5
+      renderTarget: Canvas.Image
+      renderStrategy: Canvas.Threaded
+      onPaint: {
+        var ctx = getContext("2d")
+        ctx.reset()
+        ctx.fillStyle = "rgba(0,0,0,0.30)"
+        for (var y = 0; y < height; y += 3) ctx.fillRect(0, y, width, 1)
+        var v = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35,
+                                         width / 2, height / 2, Math.max(width, height) * 0.78)
+        v.addColorStop(0, "rgba(0,0,0,0)")
+        v.addColorStop(1, "rgba(0,0,0,0.75)")
+        ctx.fillStyle = v
+        ctx.fillRect(0, 0, width, height)
+      }
+    }
+
+    // ---- attract / pause / game over cards
+    Rectangle {
+      anchors.fill: parent
+      color: Qt.rgba(0.01, 0.02, 0.05, 0.82)
+      visible: root.paused || root.gameState === "over"
+
+      Column {
+        anchors.centerIn: parent
+        spacing: Math.round(panel.height * 0.02)
+
+        Text {
+          anchors.horizontalCenter: parent.horizontalCenter
+          text: root.paused ? "PAUSED" : "GAME OVER"
+          color: Neon.magenta
+          font.family: root.fontFamily
+          font.pixelSize: Math.round(panel.height * 0.09)
+          font.bold: true
+          font.letterSpacing: Math.round(panel.height * 0.012)
+          style: Text.Outline
+          styleColor: Qt.alpha(Neon.cyan, 0.7)
+        }
+        Text {
+          anchors.horizontalCenter: parent.horizontalCenter
+          visible: root.game !== null
+          text: Game.formatScore(root.scoreNow) + "   ·   " + root.rankNow
+          color: Neon.ice
+          font.family: root.fontFamily
+          font.pixelSize: Math.round(panel.height * 0.035)
+        }
+        Text {
+          anchors.horizontalCenter: parent.horizontalCenter
+          visible: !root.paused && root.gameState === "over" && Game.highScore(root.stats) <= root.scoreNow
+          text: "NEW HIGH SCORE"
+          color: Neon.lime
+          font.family: root.fontFamily
+          font.pixelSize: Math.round(panel.height * 0.028)
+          font.bold: true
+        }
+        Text {
+          anchors.horizontalCenter: parent.horizontalCenter
+          text: root.paused ? "P to resume · ESC to leave"
+                            : "SPACE or F2 for a new game · ESC to leave"
+          color: Qt.alpha(Neon.steel, 0.95)
+          font.family: root.fontFamily
+          font.pixelSize: Math.round(panel.height * 0.022)
+        }
+      }
+    }
+
+    // ------------------------------------------------------------- the keys
+
+    Item {
+      id: keys
+      anchors.fill: parent
+      focus: true
+
+      function flip(side, down) {
+        if (!root.world) return
+        root.world.flippers[side].pressed = down
+      }
+
+      function shove(dx, dy) {
+        if (!root.world || !root.game || root.paused) return
+        Physics.nudge(root.world, dx, dy, 260)
+        root.kick(dx * 7, dy * 7 - 2)
+        Game.nudge(root.game)
+      }
+
+      Keys.priority: Keys.BeforeItem
+      Keys.onPressed: function (event) {
+        event.accepted = true
+        switch (event.key) {
+        case Qt.Key_Escape:
+        case Qt.Key_Q:
+          root.dismiss()
+          return
+        case Qt.Key_Space:
+          if (event.isAutoRepeat) return
+          if (!root.game || root.game.state === "over") { root.newGame(); return }
+          if (root.paused) { root.paused = false; return }
+          if (root.ballReady) root.charging = true
+          return
+        case Qt.Key_F2:
+          root.newGame()
+          return
+        case Qt.Key_P:
+          if (root.game && root.game.state !== "over") root.paused = !root.paused
+          return
+        case Qt.Key_F3:
+          root.showColliders = !root.showColliders
+          return
+        case Qt.Key_M:
+          root.soundWanted = !root.soundWanted
+          if (root.game) Game.say(root.game, root.soundWanted ? "SOUND ON" : "SOUND OFF")
+          return
+        case Qt.Key_Z:
+        case Qt.Key_Left:
+        case Qt.Key_A:
+          if (event.isAutoRepeat) return
+          flip(0, true)
+          return
+        case Qt.Key_Slash:
+        case Qt.Key_Right:
+        case Qt.Key_L:
+          if (event.isAutoRepeat) return
+          flip(1, true)
+          return
+        case Qt.Key_X:
+          if (event.isAutoRepeat) return
+          shove(-1, -0.35)
+          return
+        case Qt.Key_Period:
+          if (event.isAutoRepeat) return
+          shove(1, -0.35)
+          return
+        case Qt.Key_Up:
+          if (event.isAutoRepeat) return
+          shove(0, -1)
+          return
+        }
+        event.accepted = false
+      }
+
+      Keys.onReleased: function (event) {
+        if (event.isAutoRepeat) return
+        switch (event.key) {
+        case Qt.Key_Space:
+          if (root.charging) root.launchBall()
+          event.accepted = true
+          return
+        case Qt.Key_Z:
+        case Qt.Key_Left:
+        case Qt.Key_A:
+          flip(0, false)
+          event.accepted = true
+          return
+        case Qt.Key_Slash:
+        case Qt.Key_Right:
+        case Qt.Key_L:
+          flip(1, false)
+          event.accepted = true
+          return
+        }
+      }
+    }
+  }
+}
