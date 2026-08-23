@@ -163,19 +163,35 @@ Item {
     var file = ""
     switch (name) {
     case "launch": file = "message.oga"; break
+    case "flip": file = "camera-shutter.oga"; break
+    case "sling": file = "audio-volume-change.oga"; break
     case "bumper": file = "bell.oga"; break
+    case "bumper2": file = "bell.oga"; break
+    case "bumper3": file = "bell.oga"; break
+    case "kickback": file = "power-plug.oga"; break
+    case "drain": file = "trash-empty.oga"; break
     case "arm": file = "bell.oga"; break
     case "complete": file = "complete.oga"; break
     case "tilt": file = "dialog-warning.oga"; break
     case "over": file = "dialog-error.oga"; break
-    default: return
+    case "target": file = "camera-shutter.oga"; break
+    case "node": file = "audio-volume-change.oga"; break
+    case "lane": file = "bell.oga"; break
+    case "shift": file = "audio-volume-change.oga"; break
+    case "tick": file = "camera-shutter.oga"; break
+    case "eject": file = "power-plug.oga"; break
+    default: file = "bell.oga"
     }
+    // The bundled wavs come first: they are the machine's own voice, built to
+    // sound like the classic table. The freedesktop set is the fallback for a
+    // checkout without them.
     Quickshell.execDetached([
       "sh", "-c",
-      'f="/usr/share/sounds/freedesktop/stereo/$1"; [ -f "$f" ] || exit 0; ' +
-      'if command -v pw-play >/dev/null 2>&1; then exec pw-play "$f"; ' +
-      'elif command -v paplay >/dev/null 2>&1; then exec paplay "$f"; fi',
-      "sh", file
+      'p="$1"; f="/usr/share/sounds/freedesktop/stereo/$2"; ' +
+      'if [ -f "$p" ]; then s="$p"; elif [ -f "$f" ]; then s="$f"; else exit 0; fi; ' +
+      'if command -v pw-play >/dev/null 2>&1; then exec pw-play "$s"; ' +
+      'elif command -v paplay >/dev/null 2>&1; then exec paplay "$s"; fi',
+      "sh", root.soundsDir + name + ".wav", file
     ])
   }
 
@@ -208,6 +224,7 @@ Item {
     case "eject":
       tableView.burst(ev.x, ev.y, Neon.magenta, 20, 900)
       kick(0, 6)
+      sfx("eject")
       break
     case "rampLeftDone":
     case "rampRightDone":
@@ -223,6 +240,14 @@ Item {
       break
     case "clack":
       tableView.burst(ev.x, ev.y, Neon.ice, 5, 340)
+      break
+    case "kickback":
+      tableView.burst(ev.x, ev.y, Neon.amber, 18, 800)
+      kick(3, -5)
+      break
+    case "xball":
+      tableView.burst(ev.x, ev.y, Neon.lime, 18, 700)
+      root.flashLevel = 0.5
       break
     }
   }
@@ -243,6 +268,18 @@ Item {
         break
       case "sfx":
         sfx(r.name)
+        break
+      case "kickbackOn":
+        root.table.kickback.active = true
+        break
+      case "kickbackOff":
+        root.table.kickback.active = false
+        break
+      case "xballOn":
+        root.table.xball.active = true
+        break
+      case "xballOff":
+        root.table.xball.active = false
         break
       }
     }
@@ -269,6 +306,10 @@ Item {
   // -------------------------------------------------------------- frame loop
 
   property double drainAt: 0
+  property double lastTickAt: 0
+  // Where the bundled retro wavs live; sfx() falls back to freedesktop sounds
+  // when they are missing or no player is installed.
+  readonly property string soundsDir: String(Qt.resolvedUrl("sounds/")).replace(/^file:\/\//, "")
 
   function frame(dt) {
     if (!root.opened || !root.world || !root.game) return
@@ -296,7 +337,15 @@ Item {
         Game.say(root.game, "MULTIBALL OVER")
       }
       tableView.multiball = root.game.multiballActive
+      tableView.attract = root.ballReady && !root.paused
       tableView.setHints(Game.shotHints(root.game))
+      // During the bonus tally the lane lamps sweep in step with the ticks,
+      // like the classic table counting down its lights after a drain.
+      var tallying = root.game.state === "drained" && !root.game.tilted
+      tableView.setLaneState(root.game.lanes,
+        tallying ? Math.floor((root.world.time - root.drainAt) / 0.18) % 4 : root.game.litLane,
+        tallying || (!root.game.tilted && (root.game.state === "play" || root.game.state === "ready")),
+        tallying)
 
       if (root.game.state === "play" && Physics.activeBalls(root.world) === 0) {
         // A drain inside the ball-save window comes straight back out; the
@@ -307,13 +356,25 @@ Item {
         } else {
           root.game.state = "drained"
           root.drainAt = root.world.time
+          root.lastTickAt = 0
+          sfx("drain")
+          // The classic end-of-ball ritual: the bonus tallies up while the
+          // table ticks. A tilt forfeits it, same as the real machine.
+          if (!root.game.tilted) Game.shout(root.game, "BONUS x" + root.game.multiplier, 1.5)
         }
       }
       if (root.autoLaunchAt > 0 && root.world.time >= root.autoLaunchAt) autoRelaunch()
-      if (root.game.state === "drained" && root.world.time - root.drainAt > 1.1) {
-        var outcome = Game.endBall(root.game)
-        if (outcome === "next") serveBall()
-        else finishGame()
+      if (root.game.state === "drained") {
+        var since = root.world.time - root.drainAt
+        if (!root.game.tilted && since < 1.4 && since - root.lastTickAt >= 0.18) {
+          root.lastTickAt = since
+          sfx("tick")
+        }
+        if (since > 1.6) {
+          var outcome = Game.endBall(root.game)
+          if (outcome === "next") serveBall()
+          else finishGame()
+        }
       }
     }
 
@@ -455,8 +516,8 @@ Item {
       color: Neon.bg
     }
 
-    // Backdrop: a receding grid, because a cyber cabinet needs a room to
-    // stand in.
+    // Backdrop: a receding grid over deep space blue, because a cabinet needs
+    // a room to stand in.
     Canvas {
       anchors.fill: parent
       renderTarget: Canvas.Image
@@ -465,13 +526,13 @@ Item {
         var ctx = getContext("2d")
         ctx.reset()
         var g = ctx.createRadialGradient(width * 0.5, height * 0.42, 40, width * 0.5, height * 0.42, Math.max(width, height) * 0.7)
-        g.addColorStop(0, Neon.rgba(Neon.violet, 0.22))
-        g.addColorStop(0.55, Neon.rgba("#0a1030", 0.5))
+        g.addColorStop(0, Neon.rgba(Neon.steelBlue, 0.16))
+        g.addColorStop(0.55, Neon.rgba("#081226", 0.5))
         g.addColorStop(1, Neon.rgba(Neon.bg, 1))
         ctx.fillStyle = g
         ctx.fillRect(0, 0, width, height)
 
-        ctx.strokeStyle = Neon.rgba(Neon.cyan, 0.07)
+        ctx.strokeStyle = Neon.rgba(Neon.steelBlue, 0.05)
         ctx.lineWidth = 1
         var horizon = height * 0.24
         for (var i = -14; i <= 14; i++) {
@@ -508,9 +569,9 @@ Item {
           anchors.fill: parent
           anchors.margins: -Math.round(panel.margin * 0.4)
           radius: Math.round(panel.margin * 0.5)
-          color: "#01030a"
+          color: "#050b18"
           border.width: 2
-          border.color: Qt.alpha(Neon.magenta, 0.55)
+          border.color: Qt.alpha(Neon.steelBlue, 0.55)
         }
 
         TableView {
@@ -530,13 +591,13 @@ Item {
           anchors.verticalCenterOffset: -parent.height * 0.12
           text: root.bigText
           visible: root.bigTextLeft > 0
-          color: Neon.ice
+          color: Neon.gold
           font.family: root.fontFamily
           font.pixelSize: Math.round(parent.width * 0.1)
           font.bold: true
           font.letterSpacing: Math.round(parent.width * 0.012)
           style: Text.Outline
-          styleColor: Qt.alpha(Neon.magenta, 0.9)
+          styleColor: Qt.alpha("#3a2400", 0.9)
           opacity: Math.min(1, root.bigTextLeft * 1.6)
           scale: 1 + Math.max(0, root.bigTextLeft - 1.2) * 0.5
         }
@@ -555,6 +616,13 @@ Item {
             font.family: root.fontFamily
             font.pixelSize: Math.round(cabinet.width * 0.026)
             font.bold: true
+            // Arcade blink while the plunger waits, like the real attract text.
+            SequentialAnimation on opacity {
+              loops: Animation.Infinite
+              running: root.ballReady
+              NumberAnimation { to: 0.25; duration: 420 }
+              NumberAnimation { to: 1; duration: 420 }
+            }
           }
           Rectangle {
             width: Math.round(cabinet.width * 0.3)
@@ -655,6 +723,41 @@ Item {
           font.pixelSize: Math.round(panel.height * 0.028)
           font.bold: true
         }
+        // The classic attract screen's high-score roll, three deep. The game
+        // just played has already been recorded into root.stats, so the row
+        // matching the final score is the one to light up.
+        Column {
+          anchors.horizontalCenter: parent.horizontalCenter
+          visible: !root.paused && root.gameState === "over" && root.stats.best.length > 0
+          spacing: Math.round(panel.height * 0.006)
+
+          Text {
+            textFormat: Text.PlainText
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "— HIGH SCORES —"
+            color: Qt.alpha(Neon.gold, 0.85)
+            font.family: root.fontFamily
+            font.pixelSize: Math.round(panel.height * 0.02)
+            font.letterSpacing: Math.round(panel.height * 0.004)
+          }
+          Repeater {
+            model: root.stats.best.slice(0, 3)
+
+            Text {
+              textFormat: Text.PlainText
+              required property var modelData
+              required property int index
+              readonly property bool thisGame: modelData.score === root.scoreNow
+              anchors.horizontalCenter: parent.horizontalCenter
+              text: (index + 1) + ".  " + Game.formatScore(modelData.score)
+                  + "  " + Game.RANKS[Math.min(modelData.rank, Game.RANKS.length - 1)]
+              color: thisGame ? Neon.lime : Qt.alpha(Neon.ice, 0.75)
+              font.family: root.fontFamily
+              font.pixelSize: Math.round(panel.height * 0.02)
+              font.bold: thisGame
+            }
+          }
+        }
         Text {
           textFormat: Text.PlainText
           anchors.horizontalCenter: parent.horizontalCenter
@@ -677,6 +780,11 @@ Item {
       function flip(side, down) {
         if (!root.world) return
         root.world.flippers[side].pressed = down
+        // Pressing a flipper also walks the lit top lane one over, like the
+        // classic table: that is how you aim the skill shot.
+        if (down && !root.paused && root.game) Game.rotateLanes(root.game, side === 0 ? -1 : 1)
+        // The solenoid clack is half the feel of a real flipper button.
+        if (down && !root.paused && root.game && root.game.state === "play" && !root.game.tilted) sfx("flip")
       }
 
       function shove(dx, dy) {

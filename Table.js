@@ -236,9 +236,14 @@ function build() {
   // measured, it took one ball in fifty, which made SATELLITE RESCUE
   // unfinishable. Here it takes about four balls in ten -- a shot you go for,
   // not one you wait for.
+  // A wormhole does not spit the ball back where it came from: it teleports,
+  // same as the classic table. The ball vanishes into the swirl and reappears
+  // over the left flipper a heartbeat later, delivered for the catch. Straight
+  // down the middle was tried and threaded the gap between the slingshots --
+  // a teleport that drains you is a trap, not a feature.
   var wormhole = sensorCircle("wormhole", 360, 420, 26, {
     tag: "wormhole",
-    hole: { id: "wormhole", x: 360, y: 420, holdTime: 0.7, ejectVx: -1750, ejectVy: 620 }
+    hole: { id: "wormhole", x: 360, y: 420, holdTime: 0.9, ejectX: 131, ejectY: 556, ejectVx: 60, ejectVy: 460 }
   })
   sensors.push(blackhole)
   sensors.push(wormhole)
@@ -256,6 +261,22 @@ function build() {
     sensorCircle("laneT", mir(205), 156, 21, { tag: "lane", letter: "T" }),
     sensorCircle("laneA2", mir(168), 168, 21, { tag: "lane", letter: "A" })
   ]
+  // Left outlane kickback, same as the classic table: a catch-and-fire
+  // solenoid at the foot of the outlane. Lit at game start and relit by a
+  // D-A-T-A set; dark, the sensor is switched off and the outlane drains like
+  // any other. The ball reappears at the mouth of the return slide and rolls
+  // back into the inlane, because the outlane divider is far too tall for any
+  // honest throw to clear.
+  var kickback = sensorCircle("kickback", 79, 856, 20, {
+    tag: "kickback", requireDown: 60,
+    hole: { id: "kickback", x: 79, y: 856, holdTime: 0.35, ejectVx: 140, ejectVy: 40, ejectX: 58, ejectY: 606 }
+  })
+  sensors.push(kickback)
+  // Right outlane extra-ball light: pays a ball when lit, then goes dark. It
+  // is detection only -- the ball still drains, same as the classic table.
+  var xball = sensorCircle("xball", mir(79), 856, 20, { tag: "xball", requireDown: 60 })
+  sensors.push(xball)
+
   // The in- and outlane rollovers stay where they are and simply pay.
   var rollovers = [
     sensorCircle("rollL2", 78, 806, 19, { tag: "rollover" }),
@@ -282,6 +303,8 @@ function build() {
     holes: [blackhole, wormhole],
     mouths: [mouthL, mouthR],
     spinner: spinner,
+    kickback: kickback,
+    xball: xball,
     flippers: flippers,
     rails: [railLeft, railRight],
     plungerShelf: plungerShelf,
@@ -307,7 +330,8 @@ function build() {
       { id: "node", x: 420, y: 419, color: "lime" },
       { id: "spinner", x: 51, y: 330, color: "ice" },
       { id: "data", x: 250, y: 162, color: "lime" },
-      { id: "skill", x: 260, y: 86, color: "lime" }
+      { id: "kickback", x: 79, y: 830, color: "amber" },
+      { id: "xball", x: mir(79), y: 830, color: "lime" }
     ],
     labels: [
       { x: 60, y: 425, text: "FIREWALL", angle: -90, size: 15 },
@@ -316,8 +340,10 @@ function build() {
       { x: 106, y: 676, text: "BOOST", size: 13 },
       { x: 306, y: 664, text: "UPLINK", size: 13 },
       { x: 50, y: 300, text: "SPIN", size: 12 },
-      { x: 260, y: 130, text: "SKILL", size: 13 },
-      { x: 424, y: 350, text: "NODE", size: 11 }
+      { x: 260, y: 130, text: "ARCH", size: 13 },
+      { x: 424, y: 350, text: "NODE", size: 11 },
+      { x: 56, y: 760, text: "KICKBACK", angle: -90, size: 10 },
+      { x: mir(56), y: 760, text: "EXTRA BALL", angle: 90, size: 10 }
     ]
   }
 }

@@ -15,6 +15,7 @@ Item {
   property real ballGlow: 1
   property var hints: ({})           // { hintId: true } — which shots are lit
   property bool multiball: false     // tints ball halos and trails magenta
+  property bool attract: false       // ball parked on the plunger: idle light show
   property real plungerKick: 0       // recoil animation on launch
 
   onKChanged: floor.requestPaint()
@@ -40,24 +41,62 @@ Item {
       ctx.save()
       ctx.scale(view.k, view.k)
 
-      // Playfield bed: cold black with a faint wash of blue up in the arch,
-      // where all the light on a real table comes from.
+      // Playfield bed: the classic table's deep blue felt, darkest at the
+      // drain, with the light of the arch washing over the top.
       var bed = ctx.createLinearGradient(0, 0, 0, T.height)
-      bed.addColorStop(0, Neon.floor0)
-      bed.addColorStop(0.55, Neon.floor1)
-      bed.addColorStop(1, "#03060c")
+      bed.addColorStop(0, Neon.fieldHi)
+      bed.addColorStop(0.55, Neon.fieldMid)
+      bed.addColorStop(1, Neon.fieldLo)
       ctx.fillStyle = bed
       ctx.fillRect(0, 0, T.width, T.height)
 
+      // Starfield, seeded so it is the same sky every game.
+      var seed = 7
+      function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+      for (var st = 0; st < 150; st++) {
+        var sx = rnd() * T.width
+        var sy = rnd() * T.height * 0.78
+        var sr = 0.5 + rnd() * 1.3
+        ctx.fillStyle = Neon.rgba(Neon.ice, 0.12 + rnd() * 0.5)
+        ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill()
+      }
+      // A handful of brighter cross sparkles among them.
+      ctx.strokeStyle = Neon.rgba(Neon.ice, 0.55)
+      ctx.lineWidth = 0.8
+      for (st = 0; st < 12; st++) {
+        var cx0 = 30 + rnd() * (T.width - 60)
+        var cy0 = 30 + rnd() * T.height * 0.5
+        var cl = 2.5 + rnd() * 2.5
+        ctx.beginPath()
+        ctx.moveTo(cx0 - cl, cy0); ctx.lineTo(cx0 + cl, cy0)
+        ctx.moveTo(cx0, cy0 - cl); ctx.lineTo(cx0, cy0 + cl)
+        ctx.stroke()
+      }
+
+      // The ringed planet above the bumpers, kept faint so the lane lamps and
+      // the skill arc still read on top of it.
+      ctx.save()
+      ctx.globalAlpha = 0.16
+      var planet = ctx.createRadialGradient(238, 96, 6, 260, 108, 62)
+      planet.addColorStop(0, Neon.steelBlue)
+      planet.addColorStop(0.7, "#3a5a8c")
+      planet.addColorStop(1, "#16264a")
+      ctx.fillStyle = planet
+      ctx.beginPath(); ctx.arc(260, 108, 56, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = Neon.gold
+      ctx.lineWidth = 3
+      ctx.beginPath(); ctx.ellipse(260, 108, 86, 20, -0.32, 0, Math.PI * 2); ctx.stroke()
+      ctx.restore()
+
       var halo = ctx.createRadialGradient(260, 190, 20, 260, 190, 420)
-      halo.addColorStop(0, Neon.rgba(Neon.violet, 0.22))
-      halo.addColorStop(1, Neon.rgba(Neon.violet, 0))
+      halo.addColorStop(0, Neon.rgba(Neon.steelBlue, 0.14))
+      halo.addColorStop(1, Neon.rgba(Neon.steelBlue, 0))
       ctx.fillStyle = halo
       ctx.fillRect(0, 0, T.width, T.height)
 
-      // Grid: the cheapest way to say "this surface is a machine".
+      // Grid: faint blueprint lines under the artwork.
       ctx.lineWidth = 0.6
-      ctx.strokeStyle = Neon.rgba(Neon.grid, 0.85)
+      ctx.strokeStyle = Neon.rgba(Neon.grid, 0.5)
       for (var gx = 20; gx < T.width; gx += 40) {
         ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, T.height); ctx.stroke()
       }
@@ -80,14 +119,14 @@ Item {
         var p = cols[i]
         if (p.type !== "circle" || p.kind !== "post") continue
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 2, 0, Math.PI * 2)
-        ctx.strokeStyle = Neon.rgba(Neon.violet, 0.2)
+        ctx.strokeStyle = Neon.rgba(Neon.steelBlue, 0.2)
         ctx.lineWidth = 4
         ctx.stroke()
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-        ctx.strokeStyle = Neon.rgba(Neon.violet, 0.9)
+        ctx.strokeStyle = Neon.rgba(Neon.steelBlue, 0.9)
         ctx.lineWidth = 2
         ctx.stroke()
-        ctx.fillStyle = Neon.rgba(Neon.violet, 0.18)
+        ctx.fillStyle = Neon.rgba(Neon.steelBlue, 0.18)
         ctx.fill()
       }
 
@@ -112,17 +151,6 @@ Item {
       for (var s = 0; s <= 6; s++) {
         var sx = sp.x1 + (sp.x2 - sp.x1) * (s / 6)
         ctx.beginPath(); ctx.moveTo(sx, sp.y1 - 7); ctx.lineTo(sx, sp.y1 + 7); ctx.stroke()
-      }
-
-      // ---- skill-shot arc at the crown of the arch
-      var sk = null
-      for (i = 0; i < T.sensors.length; i++) if (T.sensors[i].id === "skill") sk = T.sensors[i]
-      if (sk) {
-        ctx.strokeStyle = Neon.rgba(Neon.lime, 0.55)
-        ctx.lineWidth = 2
-        ctx.setLineDash([6, 6])
-        ctx.beginPath(); ctx.arc(sk.x, sk.y + 8, sk.r, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke()
-        ctx.setLineDash([])
       }
 
       // ---- ramp mouths: a funnel of chevrons pointing up the ramp
@@ -175,7 +203,7 @@ Item {
       for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] + 5, pts[i][1] + 7)
       ctx.stroke()
 
-      ctx.strokeStyle = Neon.rgba(Neon.magenta, 0.12)
+      ctx.strokeStyle = Neon.rgba(Neon.gold, 0.12)
       ctx.lineWidth = 26
       ctx.beginPath()
       ctx.moveTo(pts[0][0], pts[0][1])
@@ -183,7 +211,7 @@ Item {
       ctx.stroke()
 
       // Rungs between the two rails.
-      ctx.strokeStyle = Neon.rgba(Neon.magenta, 0.45)
+      ctx.strokeStyle = Neon.rgba(Neon.gold, 0.45)
       ctx.lineWidth = 1.2
       for (i = 0; i + 1 < pts.length; i++) {
         var dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1]
@@ -199,7 +227,7 @@ Item {
         }
       }
 
-      ctx.strokeStyle = Neon.rgba(Neon.magenta, 0.95)
+      ctx.strokeStyle = Neon.rgba(Neon.gold, 0.95)
       ctx.lineWidth = 2.2
       for (var side = -1; side <= 1; side += 2) {
         ctx.beginPath()
@@ -228,7 +256,7 @@ Item {
     }
 
     function paintMouth(ctx, mouth) {
-      ctx.strokeStyle = Neon.rgba(Neon.magenta, 0.6)
+      ctx.strokeStyle = Neon.rgba(Neon.gold, 0.6)
       ctx.lineWidth = 2
       for (var i = 0; i < 3; i++) {
         var y = mouth.y + 12 + i * 9
@@ -286,9 +314,9 @@ Item {
         Rectangle {
           anchors.fill: parent
           radius: width / 2
-          color: Qt.rgba(0.13, 0.9, 1, 0.06 + parent.flash * 0.3)
+          color: Qt.rgba(1, 0.82, 0.24, 0.07 + parent.flash * 0.3)
           border.width: Math.max(2, view.u(2.4))
-          border.color: Qt.alpha(Neon.cyan, 0.55 + parent.flash * 0.45)
+          border.color: Qt.alpha(Neon.gold, 0.6 + parent.flash * 0.4)
         }
         Rectangle {
           anchors.centerIn: parent
@@ -297,7 +325,7 @@ Item {
           radius: width / 2
           color: Qt.alpha(Neon.ice, 0.12 + parent.flash * 0.7)
           border.width: 1
-          border.color: Qt.alpha(Neon.cyan, 0.8)
+          border.color: Qt.alpha(Neon.gold, 0.85)
         }
         Rectangle {
           anchors.centerIn: parent
@@ -306,7 +334,7 @@ Item {
           radius: width / 2
           color: "transparent"
           border.width: Math.max(1, view.u(1.2))
-          border.color: Qt.alpha(Neon.cyan, parent.flash * 0.7)
+          border.color: Qt.alpha(Neon.gold, parent.flash * 0.7)
           visible: parent.flash > 0.01
         }
       }
@@ -420,14 +448,18 @@ Item {
       }
     }
 
-    // ---- DATA lane lamps
+    // ---- DATA lane lamps. A collected letter burns steady lime; the lit one
+    // -- walked along by the flipper keys, and the skill shot's target on a
+    // fresh ball -- pulses gold around it.
     Repeater {
       id: laneRep
       model: view.table ? view.table.lanes.length : 0
 
       Item {
+        id: laneLamp
         required property int index
-        property bool lit: false
+        property bool lit: false       // letter collected this ball
+        property bool litNow: false    // the lamp the flippers can walk
         property real flash: 0
         readonly property var spec: view.table.lanes[index]
         x: view.u(spec.x) - width / 2
@@ -437,19 +469,41 @@ Item {
 
         Rectangle {
           anchors.centerIn: parent
+          width: view.u(36)
+          height: width
+          radius: width / 2
+          color: "transparent"
+          border.width: Math.max(1, view.u(1.8))
+          border.color: Qt.alpha(Neon.gold, 0.95)
+          visible: laneLamp.litNow
+          SequentialAnimation on opacity {
+            loops: Animation.Infinite
+            running: laneLamp.litNow
+            NumberAnimation { to: 0.2; duration: 300 }
+            NumberAnimation { to: 1; duration: 300 }
+          }
+        }
+        Rectangle {
+          anchors.centerIn: parent
           width: view.u(20)
           height: width
           radius: width / 2
-          color: parent.lit ? Qt.alpha(Neon.lime, 0.28) : Qt.alpha(Neon.cyan, 0.06)
+          color: parent.lit ? Qt.alpha(Neon.lime, 0.28)
+               : parent.litNow ? Qt.alpha(Neon.gold, 0.20)
+               : Qt.alpha(Neon.cyan, 0.06)
           border.width: 1
-          border.color: parent.lit ? Qt.alpha(Neon.lime, 0.9) : Qt.alpha(Neon.cyan, 0.35)
+          border.color: parent.lit ? Qt.alpha(Neon.lime, 0.9)
+                      : parent.litNow ? Qt.alpha(Neon.gold, 0.8)
+                      : Qt.alpha(Neon.cyan, 0.35)
           Behavior on color { ColorAnimation { duration: 140 } }
         }
         Text {
           textFormat: Text.PlainText
           anchors.centerIn: parent
           text: spec.letter
-          color: parent.lit ? Neon.lime : Qt.alpha(Neon.cyan, 0.55)
+          color: parent.lit ? Neon.lime
+               : parent.litNow ? Neon.gold
+               : Qt.alpha(Neon.cyan, 0.55)
           font.family: "monospace"
           font.bold: true
           font.pixelSize: Math.max(8, view.u(12))
@@ -457,7 +511,43 @@ Item {
       }
     }
 
-    // ---- plunger
+    // ---- outlane lamps: kickback (left) and extra ball (right). The lamp is
+    // the sensor: dark solenoid, dead outlane.
+    Repeater {
+      id: lampRep
+      model: view.table ? 2 : 0
+
+      Item {
+        required property int index
+        readonly property var spec: index === 0 ? view.table.kickback : view.table.xball
+        readonly property color tint: index === 0 ? Neon.amber : Neon.lime
+        property bool lit: spec && spec.active !== false
+        x: view.u(spec ? spec.x : 0) - width / 2
+        y: view.u(spec ? spec.y : 0) - height / 2
+        width: view.u(18)
+        height: width
+
+        Rectangle {
+          anchors.centerIn: parent
+          width: parent.width * (parent.lit ? 1.7 : 1.15)
+          height: width
+          radius: width / 2
+          color: "transparent"
+          border.width: Math.max(1, view.u(1.2))
+          border.color: Qt.alpha(parent.tint, parent.lit ? 0.5 : 0.12)
+        }
+        Rectangle {
+          anchors.fill: parent
+          radius: width / 2
+          color: Qt.alpha(parent.tint, parent.lit ? 0.85 : 0.10)
+          border.width: 1
+          border.color: Qt.alpha(parent.tint, parent.lit ? 1 : 0.3)
+          Behavior on color { ColorAnimation { duration: 160 } }
+        }
+      }
+    }
+
+    // ---- plunger: the classic red knob on a bright steel spring
     Rectangle {
       id: plunger
       property real charge: 0
@@ -467,9 +557,9 @@ Item {
       x: view.table ? view.u(view.table.plunger.laneLeft + 3) : 0
       y: view.table ? view.u(view.table.plunger.y) + view.u(charge * 26) - view.u(plungerKick * 20) : 0
       radius: view.u(4)
-      color: Qt.alpha(Neon.amber, 0.25 + charge * 0.5)
+      color: Qt.alpha(Neon.deepRed, 0.45 + charge * 0.45)
       border.width: Math.max(1, view.u(1.4))
-      border.color: Qt.alpha(Neon.amber, 0.9)
+      border.color: Qt.alpha(Neon.red, 0.95)
 
       // Spring: a stack of bars that squashes as the plunger is drawn back.
       Column {
@@ -481,7 +571,7 @@ Item {
           Rectangle {
             width: plunger.width
             height: Math.max(1, view.u(2))
-            color: Qt.alpha(Neon.amber, 0.35 + plunger.charge * 0.5)
+            color: Qt.alpha(Neon.ice, 0.4 + plunger.charge * 0.45)
           }
         }
       }
@@ -511,9 +601,9 @@ Item {
           anchors.fill: parent
           radius: height / 2
           gradient: Gradient {
-            GradientStop { position: 0; color: Qt.alpha(Neon.ice, 0.85) }
-            GradientStop { position: 0.5; color: Qt.alpha(Neon.cyan, 0.5) }
-            GradientStop { position: 1; color: Qt.alpha(Neon.violet, 0.75) }
+            GradientStop { position: 0; color: Qt.alpha(Neon.ice, 0.9) }
+            GradientStop { position: 0.55; color: Qt.alpha(Neon.gold, 0.75) }
+            GradientStop { position: 1; color: Qt.alpha(Neon.amber, 0.8) }
           }
           border.width: Math.max(1, view.u(1.4))
           border.color: Qt.alpha(Neon.ice, 0.9)
@@ -524,7 +614,7 @@ Item {
           radius: height / 2
           color: "transparent"
           border.width: Math.max(1, view.u(2))
-          border.color: Qt.alpha(Neon.cyan, parent.hit * 0.85)
+          border.color: Qt.alpha(Neon.gold, parent.hit * 0.85)
           visible: parent.hit > 0.01
         }
         Rectangle {
@@ -533,7 +623,7 @@ Item {
           width: view.u(14)
           height: width
           radius: width / 2
-          color: Qt.alpha(Neon.violet, 0.5)
+          color: Qt.alpha(Neon.steelBlue, 0.5)
           border.width: 1
           border.color: Qt.alpha(Neon.ice, 0.6)
         }
@@ -630,16 +720,33 @@ Item {
       model: view.table ? 3 : 0
 
       Item {
+        id: ballItem
         required property int index
         property bool alive: false
+        property bool raised: false    // riding a ramp wire, up off the glass
         property real bx: 0
         property real by: 0
         property real speedFrac: 0
         visible: alive
+        scale: raised ? 0.92 : 1.0
+        Behavior on scale { NumberAnimation { duration: 120 } }
         width: view.u(view.table ? view.table.ballRadius * 2 : 22)
         height: width
         x: view.u(bx) - width / 2
         y: view.u(by) - height / 2
+
+        // Contact shadow, offset down-right: sells the ball floating above
+        // the glass, the trick the pre-rendered original leaned on. On a ramp
+        // the wire sits higher, so the shadow drops further and fades.
+        Rectangle {
+          x: parent.width / 2 - width / 2 + view.u(ballItem.raised ? 8 : 3)
+          y: parent.height / 2 - height / 2 + view.u(ballItem.raised ? 11 : 5)
+          width: parent.width * 1.1
+          height: width
+          radius: width / 2
+          color: Qt.rgba(0, 0, 0, ballItem.raised ? 0.2 : 0.38)
+          Behavior on color { ColorAnimation { duration: 120 } }
+        }
 
         // Speed halo: the faster it goes the harder it burns; multiball burns
         // magenta so the extra balls read at a glance.
@@ -737,7 +844,12 @@ Item {
 
     for (i = 0; i < bumperRep.count; i++) {
       it = bumperRep.itemAt(i)
-      if (it) it.flash = T.bumpers[i].flash
+      if (!it) continue
+      // Attract mode: with a ball parked on the plunger, the bumpers breathe
+      // in turn, like the idle light show on a machine waiting for a coin.
+      it.flash = view.attract
+        ? 0.3 + 0.25 * Math.sin(W.time * 2.2 + i * 2.1)
+        : T.bumpers[i].flash
     }
     for (i = 0; i < targetRep.count; i++) {
       it = targetRep.itemAt(i)
@@ -758,6 +870,10 @@ Item {
       it = laneRep.itemAt(i)
       if (it) it.flash = T.lanes[i].flash
     }
+    for (i = 0; i < lampRep.count; i++) {
+      it = lampRep.itemAt(i)
+      if (it) it.lit = it.spec && it.spec.active !== false
+    }
 
     for (i = 0; i < ballRep.count; i++) {
       it = ballRep.itemAt(i)
@@ -766,6 +882,7 @@ Item {
       if (!b || b.mode === "gone" || b.mode === "held") {
         it.alive = (b !== undefined && b !== null && b.mode === "held")
         if (b && b.mode === "held") { it.bx = b.x; it.by = b.y; it.speedFrac = 0 }
+        it.raised = false
         for (var g0 = 0; g0 < 8; g0++) {
           var ghost0 = trailRep.itemAt(i * 8 + g0)
           if (ghost0) ghost0.opacity = 0
@@ -775,6 +892,7 @@ Item {
       it.alive = true
       it.bx = b.x
       it.by = b.y
+      it.raised = b.mode === "rail"
       var sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy)
       it.speedFrac = Math.min(1, sp / 2600)
 
@@ -802,6 +920,17 @@ Item {
   function repaintFloor() { floor.requestPaint() }
   function setCharge(v) { plunger.charge = v }
   function setHints(h) { view.hints = h }
+  // Lane lamps: which letters the set already has, and which one is lit --
+  // the lamp the flipper keys walk, and the skill shot's target on a launch.
+  // sweepAll is the bonus-tally light chase: every lamp takes its turn.
+  function setLaneState(collected, litIndex, active, sweepAll) {
+    for (var i = 0; i < laneRep.count; i++) {
+      var it = laneRep.itemAt(i)
+      if (!it) continue
+      it.lit = collected[it.spec.id] === true
+      it.litNow = active && i === litIndex && (sweepAll === true || !it.lit)
+    }
+  }
   function kickPlunger() { view.plungerKick = 1 }
   function decayKick(dt) {
     if (view.plungerKick > 0) view.plungerKick = Math.max(0, view.plungerKick - dt * 7)

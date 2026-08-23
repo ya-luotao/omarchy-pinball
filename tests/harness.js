@@ -5,7 +5,12 @@ const vm = require("vm")
 const path = require("path")
 
 function load(file) {
-  const ctx = { console, Math, JSON, Date, parseInt, parseFloat, isFinite, Array, Object, String, Number }
+  // A seeded Math.random in the sandbox: physics scatter rolls these dice, and
+  // a test that rolls real dice fails on a schedule instead of on a bug.
+  let seed = 42
+  const M = Object.create(Math)
+  M.random = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+  const ctx = { console, Math: M, JSON, Date, parseInt, parseFloat, isFinite, Array, Object, String, Number }
   vm.createContext(ctx)
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), ctx, { filename: file })
   return ctx

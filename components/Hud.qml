@@ -24,6 +24,10 @@ Item {
   property real tiltLevel: 0
   property bool tilted: false
   property bool multiball: false
+  property bool saveLit: false
+  property bool kickLit: false
+  property bool xballLit: false
+  property int engine: 0
   property var goals: []
   property var lines: []
   property int lineCount: 0
@@ -51,6 +55,10 @@ Item {
     tiltLevel = game.tilt
     tilted = game.tilted
     multiball = game.multiballActive
+    saveLit = game.ballSaveLeft > 0 && game.state === "play"
+    kickLit = game.kickbackLit === true
+    xballLit = game.xballLit === true
+    engine = game.engine || 0
     goals = Game.missionLines(game)
     if (game.messages.length !== lineCount) {
       lineCount = game.messages.length
@@ -62,9 +70,9 @@ Item {
 
   Rectangle {
     anchors.fill: parent
-    color: Qt.rgba(0.02, 0.04, 0.08, 0.92)
+    color: Qt.rgba(0.03, 0.05, 0.11, 0.94)
     border.width: 1
-    border.color: Qt.alpha(Neon.cyan, 0.35)
+    border.color: Qt.alpha(Neon.steelBlue, 0.4)
     radius: hud.px(6)
   }
 
@@ -81,13 +89,13 @@ Item {
 
       Rectangle {
         width: hud.px(4); height: hud.px(20)
-        color: Neon.magenta
+        color: Neon.gold
         anchors.verticalCenter: parent.verticalCenter
       }
       Text {
         textFormat: Text.PlainText
         text: "NEON CADET"
-        color: Neon.ice
+        color: Neon.gold
         font.family: hud.fontFamily
         font.pixelSize: hud.px(18)
         font.bold: true
@@ -100,9 +108,9 @@ Item {
     Rectangle {
       width: parent.width
       height: hud.px(84)
-      color: Qt.rgba(0.05, 0.9, 1, 0.05)
+      color: Qt.rgba(1, 0.82, 0.24, 0.05)
       border.width: 1
-      border.color: Qt.alpha(Neon.cyan, 0.4)
+      border.color: Qt.alpha(Neon.gold, 0.45)
       radius: hud.px(4)
 
       Column {
@@ -113,7 +121,7 @@ Item {
         Text {
           textFormat: Text.PlainText
           text: "SCORE"
-          color: Qt.alpha(Neon.cyan, 0.7)
+          color: Qt.alpha(Neon.steel, 0.9)
           font.family: hud.fontFamily
           font.pixelSize: hud.px(11)
           font.letterSpacing: hud.px(3)
@@ -122,13 +130,13 @@ Item {
           textFormat: Text.PlainText
           width: parent.width
           text: hud.scoreText
-          color: Neon.ice
+          color: Neon.gold
           font.family: hud.fontFamily
           font.pixelSize: hud.px(34)
           font.bold: true
           horizontalAlignment: Text.AlignRight
           style: Text.Outline
-          styleColor: Qt.alpha(Neon.cyan, 0.45)
+          styleColor: Qt.alpha(Neon.amber, 0.5)
         }
         Text {
           textFormat: Text.PlainText
@@ -183,6 +191,74 @@ Item {
               font.family: hud.fontFamily
               font.pixelSize: hud.px(14)
               font.bold: true
+            }
+          }
+        }
+      }
+    }
+
+    // ---- cabinet lamps, like the classic info bar: ball save, kickback,
+    // extra ball, and the three engine lights
+    Rectangle {
+      width: parent.width
+      height: hud.px(30)
+      color: Qt.rgba(1, 1, 1, 0.03)
+      border.width: 1
+      border.color: Qt.alpha(Neon.steelBlue, 0.3)
+      radius: hud.px(3)
+
+      Row {
+        anchors.centerIn: parent
+        spacing: hud.px(12)
+
+        Repeater {
+          model: [
+            { label: "SAVE", on: hud.saveLit, c: Neon.gold },
+            { label: "KICK", on: hud.kickLit, c: Neon.amber },
+            { label: "X-BALL", on: hud.xballLit, c: Neon.lime }
+          ]
+
+          Row {
+            required property var modelData
+            spacing: hud.px(4)
+            Rectangle {
+              width: hud.px(8); height: hud.px(8)
+              radius: width / 2
+              anchors.verticalCenter: parent.verticalCenter
+              color: modelData.on ? modelData.c : Qt.alpha(modelData.c, 0.12)
+              Behavior on color { ColorAnimation { duration: 160 } }
+            }
+            Text {
+              textFormat: Text.PlainText
+              text: modelData.label
+              color: modelData.on ? modelData.c : Qt.alpha(Neon.steel, 0.5)
+              font.family: hud.fontFamily
+              font.pixelSize: hud.px(9)
+              font.bold: modelData.on
+              anchors.verticalCenter: parent.verticalCenter
+            }
+          }
+        }
+
+        Row {
+          spacing: hud.px(4)
+          Text {
+            textFormat: Text.PlainText
+            text: "ENGINE"
+            color: Qt.alpha(Neon.steel, 0.8)
+            font.family: hud.fontFamily
+            font.pixelSize: hud.px(9)
+            anchors.verticalCenter: parent.verticalCenter
+          }
+          Repeater {
+            model: 3
+            Rectangle {
+              required property int index
+              width: hud.px(8); height: hud.px(8)
+              radius: width / 2
+              anchors.verticalCenter: parent.verticalCenter
+              color: index < hud.engine ? Neon.magenta : Qt.alpha(Neon.magenta, 0.12)
+              Behavior on color { ColorAnimation { duration: 160 } }
             }
           }
         }
@@ -288,7 +364,7 @@ Item {
       Text {
         textFormat: Text.PlainText
         text: "RANK"
-        color: Qt.alpha(Neon.cyan, 0.7)
+        color: Qt.alpha(Neon.steel, 0.9)
         font.family: hud.fontFamily
         font.pixelSize: hud.px(10)
         font.letterSpacing: hud.px(2)
@@ -332,7 +408,7 @@ Item {
       Text {
         textFormat: Text.PlainText
         text: hud.tilted ? "TILT — FLIPPERS DEAD" : "TILT"
-        color: hud.tilted ? Neon.red : Qt.alpha(Neon.cyan, 0.7)
+        color: hud.tilted ? Neon.red : Qt.alpha(Neon.steel, 0.9)
         font.family: hud.fontFamily
         font.pixelSize: hud.px(10)
         font.letterSpacing: hud.px(2)
@@ -390,7 +466,7 @@ Item {
     Rectangle {
       width: parent.width
       height: 1
-      color: Qt.alpha(Neon.cyan, 0.25)
+      color: Qt.alpha(Neon.steelBlue, 0.3)
     }
     Text {
       textFormat: Text.PlainText

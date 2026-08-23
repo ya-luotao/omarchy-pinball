@@ -14,7 +14,7 @@ Summon it, play a ball, press `ESC`. The game is left exactly where you stopped,
 - **Ball save** — the first eight seconds of every ball are on the house. A drain in the window comes straight back out of the lane at three-quarter power, and the mission you were flying carries on through it.
 - **Shot lights** — a pulsing ring marks every shot the table is asking for right now: the mission's remaining goals, the firewall bank when it matters, the wormhole while multiball is paying jackpots.
 - **Nine missions, nine ranks** — knock the firewall bank down to light the black hole, shoot it to fly a mission, finish one to be promoted. Cadet to Fleet Admiral, with an extra ball at two of the rungs.
-- **Skill shot, combos, D-A-T-A lanes, multiball and jackpots** — and a tilt that goes dead if you shove the cabinet three times, same as leaning on the real thing.
+- **Skill shot, combos, D-A-T-A lanes, multiball and jackpots** — and a tilt that goes dead if you shove the cabinet three times, same as leaning on the real thing. One of the four top lanes is always lit: the flipper keys walk the lamp along, a lit pass pays triple, and the plunge that drops into it is the skill shot. A drained ball tallies its bonus with the lights ticking, and a tilt forfeits it.
 - **Bar widget** — the table in eight strokes; the tooltip carries your best score and highest rank, the panel sets balls per game and sound.
 
 ## Install
@@ -25,8 +25,11 @@ omarchy plugin add https://github.com/ya-luotao/omarchy-pinball.git --enable
 
 Everything it needs is already on an Omarchy box: `head` from coreutils for the
 bounded stats read, and `omarchy-notification-send` for the game-over notice.
-Sound is optional — it plays the freedesktop system sounds through `pw-play` or
-`paplay` if either is installed, and stays quiet if neither is.
+Sound is optional — the table carries its own synthesized retro effects in
+`sounds/` (rebuild them any time with `node tools/gen-sounds.js`) and plays
+them through `pw-play` or `paplay`, falling back to the freedesktop system
+sounds when the wavs are missing, and staying quiet if neither player is
+installed.
 
 ## Uninstall
 
@@ -65,7 +68,7 @@ omarchy-shell shell summon luotao.pinball '{"balls": 5, "sound": false}'
 | Key | |
 |---|---|
 | `SPACE` | hold to charge the plunger, release to launch |
-| `Z` / `/` | left and right flipper |
+| `Z` / `/` | left and right flipper — each press also walks the lit D-A-T-A lamp one lane over |
 | `X` / `.` | nudge the cabinet — three hard shoves and it tilts |
 | `F2` | new game |
 | `P` | pause |
@@ -76,14 +79,14 @@ omarchy-shell shell summon luotao.pinball '{"balls": 5, "sound": false}'
 
 | Shot | |
 |---|---|
-| **SKILL** | the arch crown, lit for the first six seconds of a ball |
+| **SKILL** | drop the plunge into the lit D-A-T-A lane — walk the lamp with the flipper keys before you let go of SPACE |
 | **ORBIT** | all the way round the arch and back down the firewall lane |
 | **SPIN** | the spinner in the firewall lane; a fast pass spins it several times |
 | **FIREWALL** | the three-panel drop bank. The panels stay down between balls; dropping all three lights the black hole and pays a bonus |
 | **BLACK HOLE** | launches the mission you are on |
-| **WORMHOLE** | worth a jackpot during multiball |
+| **WORMHOLE** | teleports the ball out over the left flipper, ready for the catch; worth a jackpot during multiball |
 | **BOOST** / **UPLINK** | the two ramps. Both climb, so a soft shot loses its speed and rolls back out — the rejection is part of the shot |
-| **D-A-T-A** | the four top lanes. A full set steps the bonus multiplier |
+| **D-A-T-A** | the four top lanes. A full set steps the bonus multiplier; the lit lane pays triple |
 | **NODE** | two standup targets on the right |
 
 ## Missions

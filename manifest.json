@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "luotao.pinball",
   "name": "Neon Cadet",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Luo Tao <luotao@hey.com>",
   "license": "MIT",
   "description": "A full pinball table on the shell overlay: plunger, flippers, ramps, missions and ranks in the spirit of 3D Pinball Space Cadet, rebuilt in neon.",

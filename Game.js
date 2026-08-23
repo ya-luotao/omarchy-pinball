@@ -72,10 +72,12 @@ var SCORE = {
   bumper: 500, bumperLit: 900, sling: 120, spin: 250, target: 1500,
   bank: 12000, node: 2000, rampLeft: 6000, rampRight: 6000,
   wormhole: 8000, blackhole: 12000, orbit: 4000, lane: 800,
-  data: 15000, skill: 30000, jackpot: 60000, unlit: 250
+  data: 15000, skill: 30000, jackpot: 60000, unlit: 250, kickback: 1500,
+  laneLit: 2500
 }
 
 var DATA_LETTERS = ["D", "A", "T", "A"]
+var LANE_IDS = ["laneD", "laneA1", "laneT", "laneA2"]
 
 function newGame(opts) {
   var o = opts || ({})
@@ -91,6 +93,10 @@ function newGame(opts) {
     tilt: 0, tilted: false, nudges: 0,
     lanes: ({}),              // collected DATA letters this ball
     lanesDone: 0,
+    // One of the four top lanes is lit at a time, same as the classic table:
+    // the flipper keys rotate the lamp, a pass through the lit lane pays more,
+    // and landing the plunge in it is the skill shot.
+    litLane: 0,
     bankDown: [false, false, false],
     bankCycles: 0,
     missionIndex: 0,
@@ -106,6 +112,12 @@ function newGame(opts) {
     skillLive: false,
     jackpotLive: false,
     multiballActive: false,
+    // Cabinet lamps, classic style: the kickback starts lit and is relit by a
+    // D-A-T-A set; the extra-ball outlane is lit by a full set of engine
+    // lights, which the two node targets fill one lamp at a time.
+    kickbackLit: true,
+    xballLit: false,
+    engine: 0,
     messages: [],
     requests: [],
     flash: 0, bigText: "", bigTextLeft: 0,
@@ -250,6 +262,7 @@ function hitTarget(game, id) {
   award(game, SCORE.target, "FIREWALL " + (idx + 1))
   progressGoal(game, "target", 1)
   combo(game)
+  request(game, "sfx", { name: "target" })
   request(game, "targetDown", { index: idx })
   if (bankState(game)) {
     game.bankCycles++
@@ -266,16 +279,45 @@ function hitTarget(game, id) {
   }
 }
 
+// The classic lane-lamp rotation: every flipper press walks the lit lamp one
+// lane over. dir is -1 for the left flipper, +1 for the right.
+function rotateLanes(game, dir) {
+  if (game.tilted) return
+  if (game.state !== "play" && game.state !== "ready") return
+  game.litLane = (game.litLane + dir + LANE_IDS.length) % LANE_IDS.length
+  request(game, "sfx", { name: "shift" })
+}
+
 function hitLane(game, id, letter) {
+  var lit = LANE_IDS[game.litLane] === id
+  // The plunge's first lane is the skill verdict, collected or not -- the
+  // window ends there, same as the classic table.
+  var skillNow = game.skillLive
+  game.skillLive = false
   if (game.lanes[id]) {
     award(game, SCORE.unlit, "")
     return
   }
   game.lanes[id] = true
-  award(game, SCORE.lane, "LANE " + letter)
+  if (skillNow && lit) {
+    award(game, SCORE.skill, "SKILL SHOT")
+    shout(game, "SKILL SHOT", 1.6)
+    combo(game)
+  } else if (lit) {
+    award(game, SCORE.laneLit, "LANE " + letter + " LIT")
+  } else {
+    award(game, SCORE.lane, "LANE " + letter)
+  }
+  request(game, "sfx", { name: "lane" })
+  // Keep the lamp on a lane still worth collecting, or a finished letter can
+  // wall the skill shot off entirely.
+  if (game.lanes[LANE_IDS[game.litLane]]) {
+    for (var r = 0; r < LANE_IDS.length; r++) {
+      if (!game.lanes[LANE_IDS[r]]) { game.litLane = r; break }
+    }
+  }
   var all = true
-  var ids = ["laneD", "laneA1", "laneT", "laneA2"]
-  for (var i = 0; i < ids.length; i++) if (!game.lanes[ids[i]]) all = false
+  for (var i = 0; i < LANE_IDS.length; i++) if (!game.lanes[LANE_IDS[i]]) all = false
   if (!all) return
   game.lanes = ({})
   game.lanesDone++
@@ -283,6 +325,12 @@ function hitLane(game, id, letter) {
   award(game, SCORE.data, "D-A-T-A COMPLETE")
   shout(game, "BONUS x" + game.multiplier, 1.4)
   progressGoal(game, "data", 1)
+  // A full set relights the kickback, same as the classic table.
+  if (!game.kickbackLit) {
+    game.kickbackLit = true
+    say(game, "KICKBACK LIT", "good")
+    request(game, "kickbackOn", {})
+  }
   if (game.multiplier >= 5 && game.lanesDone === 4) {
     game.extraBalls++
     say(game, "EXTRA BALL", "good")
@@ -298,10 +346,13 @@ function handleEvent(game, ev) {
     game.counters.bumper++
     award(game, game.missionActive ? SCORE.bumperLit : SCORE.bumper, "")
     progressGoal(game, "bumper", 1)
-    request(game, "sfx", { name: "bumper" })
+    // The pop's pitch climbs with the live combo chain -- the table audibly
+    // heats up while a rally is running, same as the classic chimes.
+    request(game, "sfx", { name: game.combo >= 4 ? "bumper3" : (game.combo >= 2 ? "bumper2" : "bumper") })
     break
   case "sling":
     award(game, SCORE.sling, "")
+    request(game, "sfx", { name: "sling" })
     break
   case "spinner":
     // A fast pass spins the wheel more than once.
@@ -319,6 +370,25 @@ function handleEvent(game, ev) {
     award(game, SCORE.node, "NODE")
     progressGoal(game, "node", 1)
     combo(game)
+    request(game, "sfx", { name: "node" })
+    // Node hits fill the engine lights one at a time; a full engine steps
+    // the bonus multiplier and lights the extra-ball outlane.
+    if (!game.tilted) {
+      game.engine++
+      if (game.engine >= 3) {
+        game.engine = 0
+        if (game.multiplier < 6) game.multiplier++
+        shout(game, "ENGINE BOOST — BONUS x" + game.multiplier, 1.4)
+        say(game, "ENGINE LIT — BONUS x" + game.multiplier, "good")
+        if (!game.xballLit) {
+          game.xballLit = true
+          say(game, "EXTRA BALL LIT", "good")
+          request(game, "xballOn", {})
+        }
+      } else {
+        say(game, "ENGINE " + game.engine + " / 3")
+      }
+    }
     break
   case "orbit":
     award(game, SCORE.orbit, "ORBIT")
@@ -332,14 +402,9 @@ function handleEvent(game, ev) {
     award(game, SCORE.lane, "")
     break
   case "skill":
-    if (game.skillLive) {
-      game.skillLive = false
-      award(game, SCORE.skill, "SKILL SHOT")
-      shout(game, "SKILL SHOT", 1.6)
-      combo(game)
-    } else {
-      award(game, SCORE.orbit, "ARCH")
-    }
+    // The arch crown pays like an orbit. The skill shot itself lives in the
+    // lit top lane now, where the classic table puts it.
+    award(game, SCORE.orbit, "ARCH")
     break
   case "rampLeftDone":
     game.counters.rampLeft++
@@ -389,6 +454,28 @@ function handleEvent(game, ev) {
   case "railback":
     say(game, "RAMP REJECT", "bad")
     break
+  case "kickback":
+    // The lit kickback caught the ball in the left outlane and fired it back
+    // out along the return slide. Once per lamp: it goes dark until relit.
+    // Tilt kills the solenoid outright -- the event should not even arrive,
+    // but a stale one must not consume the lamp.
+    if (game.tilted) break
+    award(game, SCORE.kickback, "KICKBACK")
+    shout(game, "KICKBACK", 1.2)
+    game.kickbackLit = false
+    request(game, "kickbackOff", {})
+    request(game, "sfx", { name: "kickback" })
+    break
+  case "xball":
+    // Detection only -- the ball still drains. Lit by a full engine.
+    if (!game.xballLit || game.tilted) break
+    game.xballLit = false
+    game.extraBalls++
+    say(game, "EXTRA BALL", "good")
+    shout(game, "EXTRA BALL", 1.8)
+    request(game, "xballOff", {})
+    request(game, "sfx", { name: "complete" })
+    break
   case "autoplunge":
     // The uplink drops you back in the shooter lane; the table sends you out
     // again by itself. Say so, or the ball looks like it fired at random.
@@ -412,6 +499,11 @@ function launched(game, charge) {
   game.state = "play"
   game.skillLive = true
   game.ballSaveLeft = BALL_SAVE_TIME
+  // The lit lane re-draws on every launch, on a lane the set still needs --
+  // that is the shot the plunge is trying to drop into.
+  var open = []
+  for (var i = 0; i < LANE_IDS.length; i++) if (!game.lanes[LANE_IDS[i]]) open.push(i)
+  game.litLane = open.length ? open[Math.floor(Math.random() * open.length)] : 0
   say(game, "LAUNCH " + Math.round(charge * 100) + "%")
 }
 
@@ -459,6 +551,10 @@ function nudge(game) {
     game.tilted = true
     say(game, "TILT — FLIPPERS DEAD", "bad")
     shout(game, "TILT", 2.2)
+    // Tilt kills the outlane solenoids too; the lamps themselves survive and
+    // come back with the next ball.
+    request(game, "kickbackOff", {})
+    request(game, "xballOff", {})
     request(game, "sfx", { name: "tilt" })
     return true
   }
@@ -490,6 +586,10 @@ function beginBall(game) {
   // happened about once in a dozen games, which left eight of the nine
   // missions and most of the rank ladder as content nobody would ever see.
   say(game, "BALL " + game.ball + " — PULL THE PLUNGER")
+  // The outlane solenoids are physical: tilt switches them off mid-ball, so
+  // every new ball re-syncs them to the lamps the game still has lit.
+  request(game, game.kickbackLit ? "kickbackOn" : "kickbackOff", {})
+  request(game, game.xballLit ? "xballOn" : "xballOff", {})
 }
 
 function bonusValue(game) {
@@ -501,9 +601,11 @@ function bonusValue(game) {
 
 // Returns "next" when another ball is coming, "over" when that was the last.
 function endBall(game) {
-  var bonus = bonusValue(game)
+  // A tilted ball pays no bonus at all -- the classic table forfeits it.
+  var bonus = game.tilted ? 0 : bonusValue(game)
   game.score += bonus
-  say(game, "BONUS x" + game.multiplier + "  +" + formatScore(bonus), "good")
+  if (game.tilted) say(game, "BONUS FORFEIT — TILT", "bad")
+  else say(game, "BONUS x" + game.multiplier + "  +" + formatScore(bonus), "good")
   // The mission is NOT cancelled by the drain. A ball here lives some fifteen
   // seconds, and every mission past the first wants several shots, so
   // cancelling on the drain meant missions were started three times for every
@@ -547,7 +649,11 @@ var HINT_FOR_GOAL = {
 function shotHints(game) {
   var h = ({})
   if (game.state === "over" || game.tilted) return h
-  if (game.skillLive) h.skill = true
+  if (game.skillLive) h.data = true     // the skill shot is the lit top lane
+  // Lit outlane lamps are shots too: the player should be able to read off
+  // the playfield that the kickback or the extra ball is live.
+  if (game.kickbackLit) h.kickback = true
+  if (game.xballLit) h.xball = true
   var i, ids
   if (game.missionActive) {
     var m = mission(game)
@@ -594,6 +700,9 @@ function missionHeadline(game) {
 }
 
 function missionHint(game) {
+  // A ball on the plunger is the skill-shot moment; the classic display says
+  // so while it waits.
+  if (game.state === "ready") return "Skill shot: drop the plunge into the lit D-A-T-A lane"
   if (game.missionActive) return mission(game).brief
   // The hole always launches the mission. Dropping the bank first lights it
   // and pays a bonus, so the hint names the shot that works either way rather
