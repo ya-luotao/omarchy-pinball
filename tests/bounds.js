@@ -119,6 +119,10 @@ console.log("存档字段")
   check("超过 8 条被截断", Game.parseStats(JSON.stringify({
     best: Array.from({ length: 40 }, (_, i) => ({ score: i })) })).best.length === 8)
   check("摘要在敌意档下仍是纯文本", /^[\d,]+ · [A-Za-z ]+$/.test(Game.statsSummary(s)), Game.statsSummary(s))
+  // 面板 hero 和吧台 tooltip 的 Text 不属于本插件，摘要再过一道 plainLabel。
+  const shown = Safe.plainLabel(Game.statsSummary(s))
+  check("交给外部组件的摘要不含标记分隔符", !/[<>&]/.test(shown), shown)
+  check("无战绩时摘要照常", Safe.plainLabel(Game.statsSummary(Game.parseStats(""))) === "no games yet")
 }
 
 console.log(`\n${pass} 通过, ${fail} 失败`)

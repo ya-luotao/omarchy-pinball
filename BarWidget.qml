@@ -22,7 +22,12 @@ Panel {
 
   property var stats: Game.parseStats("")
   readonly property int best: Game.highScore(stats)
-  readonly property string summary: Game.statsSummary(stats)
+  // The summary is built from stats-file values, and it is the one string that
+  // leaves this file for a Text this plugin does not own -- the panel hero and
+  // the bar tooltip. Clamped fields mean it cannot carry markup today; running
+  // it through plainLabel is what keeps that true if the summary ever grows a
+  // field that is not a number.
+  readonly property string summary: Safe.plainLabel(Game.statsSummary(stats))
 
   property int chosenBalls: Number(setting("balls", 3))
   property bool soundOn: setting("sound", true) !== false
