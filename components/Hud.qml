@@ -13,7 +13,8 @@ Item {
   property int highScore: 0
 
   property string scoreText: "0"
-  property string ballText: "1 / 3"
+  property string ballCaption: "OF 3"
+  property int ballNumber: 1
   property string rankText: "CADET"
   property int rankIndex: 0
   property string multText: "x1"
@@ -42,9 +43,10 @@ Item {
     if (game.score < shownScore || game.score - shownScore > game.score * 0.5) shownScore = game.score
     else if (shownScore < game.score)
       shownScore = Math.min(game.score, shownScore + Math.max(1, (game.score - shownScore) * 0.16))
-    scoreText = Game.formatScore(shownScore)
-    ballText = game.ball + " / " + game.ballsTotal + (game.extraBalls > 0 ? "  +" + game.extraBalls : "")
-      + (game.ballSaveLeft > 0 && game.state === "play" ? "  SAVE" : "")
+    // The original's readout has no thousands separators: bare lavender digits.
+    scoreText = String(Math.round(shownScore))
+    ballNumber = game.ball
+    ballCaption = "OF " + game.ballsTotal + (game.extraBalls > 0 ? "  +" + game.extraBalls : "")
     rankText = Game.rankName(game)
     rankIndex = game.rank
     multText = "x" + game.multiplier
@@ -63,7 +65,7 @@ Item {
     if (game.messages.length !== lineCount) {
       lineCount = game.messages.length
       var out = []
-      for (var i = game.messages.length - 1; i >= 0 && out.length < 6; i--) out.push(game.messages[i])
+      for (var i = game.messages.length - 1; i >= 0 && out.length < 4; i--) out.push(game.messages[i])
       lines = out
     }
   }
@@ -118,7 +120,7 @@ Item {
     Canvas {
       id: banner
       width: parent.width
-      height: hud.px(86)
+      height: hud.px(112)
 
       onPaint: {
         var ctx = getContext("2d")
@@ -126,11 +128,12 @@ Item {
         var w = width, h = height
 
         // The ship, drawn first so the title's arc clears it: a dart wedge
-        // with two solar-panel wings, climbing to the right.
+        // with two solar-panel wings, climbing to the right. It dominates the
+        // backglass the way the original's shuttle does.
         ctx.save()
-        ctx.translate(w * 0.5, h * 0.66)
+        ctx.translate(w * 0.5, h * 0.62)
         ctx.rotate(-0.32)
-        var s = w / 300
+        var s = w / 230
         function panel(px, py, pw, ph) {
           ctx.save()
           ctx.translate(px, py)
@@ -193,7 +196,7 @@ Item {
         // The title, arched like the original's backglass: silver letters on
         // a wide ∩, each one standing on the curve.
         var title = "NEON CADET"
-        ctx.font = "bold " + hud.px(16) + "px " + hud.fontFamily
+        ctx.font = "bold " + hud.px(19) + "px " + hud.fontFamily
         ctx.textAlign = "center"
         ctx.textBaseline = "middle"
         var R = w * 1.05
@@ -249,8 +252,8 @@ Item {
       Column {
         anchors.left: playerBox.right
         anchors.leftMargin: hud.px(12)
-        anchors.right: parent.right
-        anchors.rightMargin: hud.px(10)
+        anchors.right: ballBox.left
+        anchors.rightMargin: hud.px(12)
         anchors.verticalCenter: parent.verticalCenter
         spacing: hud.px(2)
 
@@ -277,30 +280,67 @@ Item {
         Text {
           textFormat: Text.PlainText
           width: parent.width
-          text: "BEST " + Game.formatScore(hud.highScore)
+          text: "BEST " + hud.highScore
           color: Qt.alpha(Neon.steel, 0.9)
           font.family: hud.fontFamily
           font.pixelSize: hud.px(11)
           horizontalAlignment: Text.AlignRight
         }
       }
+
+      // The ball number sits in its own framed box off the right edge, where
+      // the original backglass keeps it.
+      Rectangle {
+        id: ballBox
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.margins: hud.px(8)
+        width: hud.px(38)
+        color: "transparent"
+        border.width: 2
+        border.color: Qt.alpha(Neon.metalDark, 0.9)
+        radius: hud.px(3)
+
+        Column {
+          anchors.centerIn: parent
+          spacing: 0
+          Text {
+            textFormat: Text.PlainText
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: hud.ballNumber
+            color: "#bfa4fc"
+            font.family: hud.fontFamily
+            font.pixelSize: hud.px(22)
+            font.bold: true
+          }
+          Text {
+            textFormat: Text.PlainText
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: hud.ballCaption
+            color: Qt.alpha(Neon.steel, 0.9)
+            font.family: hud.fontFamily
+            font.pixelSize: hud.px(8)
+          }
+        }
+      }
     }
 
-    // ---- ball / multiplier / combo
+    // ---- multiplier / combo (the ball number lives beside the score now,
+    // where the original backglass keeps it)
     Row {
       width: parent.width
       spacing: hud.px(8)
 
       Repeater {
         model: [
-          { k: "BALL", v: hud.ballText, c: Neon.amber },
           { k: "BONUS", v: hud.multText, c: Neon.lime },
           { k: "CHAIN", v: hud.comboText === "" ? "—" : hud.comboText.replace("COMBO ", ""), c: Neon.violet }
         ]
 
         Rectangle {
           required property var modelData
-          width: (col.width - hud.px(16)) / 3
+          width: (col.width - hud.px(8)) / 2
           height: hud.px(44)
           color: Qt.rgba(1, 1, 1, 0.03)
           border.width: 1
@@ -423,14 +463,14 @@ Item {
       }
     }
 
-    // ---- mission: the original's message text is the same lavender as the
-    // score, so the panel wears violet rather than neon magenta
+    // ---- mission: the original's message box is a black panel in a metal
+    // frame with lavender text, so this one wears the same
     Rectangle {
       width: parent.width
-      height: missionCol.implicitHeight + hud.px(20)
-      color: Qt.rgba(0.55, 0.42, 0.9, 0.06)
-      border.width: 1
-      border.color: Qt.alpha(Neon.violet, 0.5)
+      height: Math.max(hud.px(88), missionCol.implicitHeight + hud.px(20))
+      color: Qt.rgba(0.01, 0.02, 0.05, 0.6)
+      border.width: 2
+      border.color: Qt.alpha(Neon.metalDark, 0.9)
       radius: hud.px(4)
 
       Column {
@@ -449,6 +489,7 @@ Item {
             font.family: hud.fontFamily
             font.pixelSize: hud.px(13)
             font.bold: true
+            horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
           }
           Text {
@@ -465,9 +506,10 @@ Item {
           textFormat: Text.PlainText
           width: parent.width
           text: hud.missionHint
-          color: Qt.alpha(Neon.steel, 0.95)
+          color: "#a08ad4"
           font.family: hud.fontFamily
           font.pixelSize: hud.px(10)
+          horizontalAlignment: Text.AlignHCenter
           wrapMode: Text.WordWrap
         }
 
@@ -601,7 +643,7 @@ Item {
           required property var modelData
           required property int index
           width: col.width
-          text: modelData.text
+          text: modelData.text.replace(/,/g, "")
           color: modelData.kind === "good" ? Neon.lime
                : modelData.kind === "bad" ? Neon.red
                : Qt.alpha(Neon.ice, 0.8)

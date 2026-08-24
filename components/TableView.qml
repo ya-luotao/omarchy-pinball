@@ -379,9 +379,23 @@ Item {
         // edge the ball meets. On the original it is a solid lavender
         // structure, light on top and shading to plum at the bottom.
         ctx.save()
+        // Trace the outline with rounded corners: the original's mass is an
+        // organic curl, not a cut gem. Corners pull in by at most 20 units
+        // (and never past a wall vertex's edge midpoint), so the painted
+        // edge still hugs the edge the ball meets.
         ctx.beginPath()
-        ctx.moveTo(d.pts[0][0], d.pts[0][1])
-        for (var wi = 1; wi < d.pts.length; wi++) ctx.lineTo(d.pts[wi][0], d.pts[wi][1])
+        var wn = d.pts.length
+        for (var wv = 0; wv < wn; wv++) {
+          var vp = d.pts[(wv + wn - 1) % wn], vv = d.pts[wv], vn = d.pts[(wv + 1) % wn]
+          var d1 = Math.hypot(vv[0] - vp[0], vv[1] - vp[1])
+          var d2 = Math.hypot(vn[0] - vv[0], vn[1] - vv[1])
+          var rr = Math.min(20, d1 / 2, d2 / 2)
+          var a1x = vv[0] + (vp[0] - vv[0]) * rr / d1, a1y = vv[1] + (vp[1] - vv[1]) * rr / d1
+          var a2x = vv[0] + (vn[0] - vv[0]) * rr / d2, a2y = vv[1] + (vn[1] - vv[1]) * rr / d2
+          if (wv === 0) ctx.moveTo(a1x, a1y)
+          else ctx.lineTo(a1x, a1y)
+          ctx.quadraticCurveTo(vv[0], vv[1], a2x, a2y)
+        }
         ctx.closePath()
         // The mass is raised: same outline dropped down-right as its shadow
         // and footing before the lit body goes on.
@@ -421,6 +435,17 @@ Item {
           ctx.lineTo(rx1 + 130, d.pts[0][1] + 420)
           ctx.stroke()
         }
+        // The crest overhang: a shadow band just under the top edge, so the
+        // mass reads as a curling wave rather than a flat slab.
+        ctx.strokeStyle = "rgba(20,10,44,0.45)"
+        ctx.lineWidth = 13
+        ctx.lineCap = "round"
+        ctx.beginPath()
+        ctx.moveTo(d.pts[0][0] + 8, d.pts[0][1] + 11)
+        ctx.lineTo(d.pts[1][0], d.pts[1][1] + 13)
+        ctx.lineTo(d.pts[2][0] - 4, d.pts[2][1] + 10)
+        ctx.stroke()
+        ctx.lineCap = "butt"
         ctx.restore()
         // The pink ramp sweeping down the mass into the portal.
         ctx.strokeStyle = Neon.rgba("#d88ac8", 0.9)
@@ -622,20 +647,89 @@ Item {
         ctx.restore()
       } else if (d.kind === "starburst") {
         // The purple burst behind the flippers -- on the original it is a
-        // solid lavender splash, the brightest thing at the bottom of the
-        // table, so it gets real paint rather than a tint.
+        // crown of sharp lavender spikes, narrow at the base and pointed at
+        // the tip, tallest in the middle, the brightest thing at the bottom
+        // of the table, so it gets real paint rather than a tint.
         ctx.save()
         ctx.fillStyle = Neon.rgba("#8a70dc", 0.72)
         ctx.strokeStyle = Neon.rgba("#3a2a70", 0.8)
         ctx.lineWidth = 1.4
-        for (var i = -4; i <= 4; i++) {
-          var a = -Math.PI / 2 + i * 0.27
-          var reach = i === 0 ? 196 : 168 - Math.abs(i) * 13
+        for (var i = -5; i <= 5; i++) {
+          var a = -Math.PI / 2 + i * 0.21
+          var reach = 200 - Math.abs(i) * 13 - (Math.abs(i) % 2 ? 12 : 0)
+          // Wide bases that overlap the neighbours into a solid mass, so the
+          // burst reads as one splash with sharp spikes rising out of it.
           ctx.beginPath()
-          ctx.moveTo(d.x, d.y)
-          ctx.lineTo(d.x + Math.cos(a - 0.09) * reach, d.y + Math.sin(a - 0.09) * reach)
-          ctx.lineTo(d.x + Math.cos(a + 0.09) * reach, d.y + Math.sin(a + 0.09) * reach)
+          ctx.moveTo(d.x + Math.cos(a - 0.10) * 46, d.y + Math.sin(a - 0.10) * 46)
+          ctx.lineTo(d.x + Math.cos(a) * reach, d.y + Math.sin(a) * reach)
+          ctx.lineTo(d.x + Math.cos(a + 0.10) * 46, d.y + Math.sin(a + 0.10) * 46)
           ctx.closePath(); ctx.fill(); ctx.stroke()
+        }
+        ctx.restore()
+      } else if (d.kind === "engine") {
+        // The red thrust feathers under the right bumper: one jagged flame
+        // cluster leaning down-left, feather grooves and an ice-blue arc
+        // across it, the original's exhaust art between the black hole and
+        // the right rail.
+        ctx.save()
+        ctx.translate(d.x, d.y)
+        var ang = 1.95
+        var edx = Math.cos(ang), edy = Math.sin(ang)
+        var epx = -edy, epy = edx
+        var elen = 112, ewid = 26
+        // Outline: a zigzag band, big teeth on the trailing side, smaller on
+        // the leading side, blunt at the tip.
+        ctx.beginPath()
+        ctx.moveTo(epx * ewid * 0.9, epy * ewid * 0.9)
+        var teeth = 6
+        for (var et = 1; et <= teeth; et++) {
+          var etf = et / teeth
+          var eoff = (et % 2 ? 1.0 : 0.42) * ewid * (1 - etf * 0.35)
+          ctx.lineTo(edx * elen * etf + epx * eoff, edy * elen * etf + epy * eoff)
+        }
+        ctx.lineTo(edx * (elen + 8), edy * (elen + 8))
+        for (et = teeth; et >= 1; et--) {
+          etf = et / teeth
+          eoff = (et % 2 ? -0.45 : -1.05) * ewid * (1 - etf * 0.35)
+          ctx.lineTo(edx * elen * etf + epx * eoff, edy * elen * etf + epy * eoff)
+        }
+        ctx.lineTo(-epx * ewid * 0.9, -epy * ewid * 0.9)
+        ctx.closePath()
+        var efg = ctx.createLinearGradient(0, 0, edx * elen, edy * elen)
+        efg.addColorStop(0, "#e8502e")
+        efg.addColorStop(0.6, "#c02a24")
+        efg.addColorStop(1, "#6e1218")
+        ctx.fillStyle = efg
+        ctx.fill()
+        ctx.strokeStyle = "rgba(28,6,12,0.9)"
+        ctx.lineWidth = 2
+        ctx.stroke()
+        // Feather grooves: two jagged seams splitting the cluster into blades.
+        ctx.strokeStyle = "rgba(60,8,14,0.75)"
+        ctx.lineWidth = 2.2
+        for (var eg = 0; eg < 2; eg++) {
+          var goff = eg === 0 ? ewid * 0.32 : -ewid * 0.34
+          ctx.beginPath()
+          ctx.moveTo(epx * goff, epy * goff)
+          for (var ej = 1; ej <= 5; ej++) {
+            var gj = ej / 5
+            ctx.lineTo(edx * elen * 0.92 * gj + epx * (goff + (ej % 2 ? 6 : -6)),
+                       edy * elen * 0.92 * gj + epy * (goff + (ej % 2 ? 6 : -6)))
+          }
+          ctx.stroke()
+        }
+        // The arc: a jagged ice-blue walk, corona under a hot core like the
+        // slingshot bolts.
+        for (var ebp = 0; ebp < 2; ebp++) {
+          ctx.strokeStyle = ebp === 0 ? "rgba(88,164,220,0.35)" : "rgba(230,244,255,0.85)"
+          ctx.lineWidth = ebp === 0 ? 5 : 1.6
+          ctx.beginPath()
+          ctx.moveTo(edx * 8, edy * 8)
+          for (ej = 1; ej <= 6; ej++) {
+            ctx.lineTo(edx * (8 + 16 * ej) + epx * (ej % 2 ? 10 : -10),
+                       edy * (8 + 16 * ej) + epy * (ej % 2 ? 10 : -10))
+          }
+          ctx.stroke()
         }
         ctx.restore()
       }

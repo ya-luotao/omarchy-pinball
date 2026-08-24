@@ -461,6 +461,10 @@ function build() {
   lampRow(474, 292, 494, 424, 5, "gold")            // down the right, past the ramp mouth
   lampRow(128, 468, 140, 552, 4, "ice")             // over the left slingshot
   lampRow(mir(128), 468, mir(140), 552, 4, "ice")   // and its mirror
+  lampRow(40, 460, 44, 552, 4, "gold")              // down the left channel
+  lampRow(150, 610, 168, 690, 4, "gold")            // along the left inlane
+  lampRow(mir(150), 610, mir(168), 690, 4, "gold")  // and its mirror
+  lampRow(96, 130, 158, 112, 3, "gold")             // over the hyperspace corner
   // Nothing close in around the gravity well: it carries two rings of its own,
   // and a row beside them only reads as clutter.
   decals.push({ kind: "lamps", pts: lamps })
@@ -471,6 +475,12 @@ function build() {
   decals.push({ kind: "planet", x: 390, y: 375, r: 18 })
   decals.push({ kind: "crater", x: 285, y: 395, r: 8 })
   decals.push({ kind: "crater", x: 105, y: 520, r: 9 })
+
+  // The red thrust feathers under the right bumper, the original's jagged
+  // exhaust art between the black hole and the right rail. Floor paint only:
+  // the ball rolls over it, same as the original's. Kept left of the ramp
+  // mouth at (404,300).
+  decals.push({ kind: "engine", x: 352, y: 206 })
 
   return {
     width: W, height: H, ballRadius: BALL_R, drainY: DRAIN_Y,
