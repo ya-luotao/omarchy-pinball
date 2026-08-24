@@ -341,7 +341,12 @@ function build() {
     // It must also clear the slingshot's leg: a guide that runs into the leg
     // wedges the ball into a pocket it never leaves.
     poly([[68, 596], [62, 748]], { kind: "guide", w: 3, e: 0.45 }, "guide")
-    poly([[68, 596], [96, 678], [116, 690]], { kind: "guide", w: 3, e: 0.45 }, "guide")
+    // The foot lands just short of the bat's own base. Measured, this is a
+    // narrow window: end it at 116 and there is a gap the ball drops through
+    // on the handoff, end it at the pivot itself and the lane feeds the ball
+    // onto the flipper too far in for the tip to be worth anything -- the
+    // launch ramp goes from two swings in three to one in twenty.
+    poly([[68, 596], [96, 678], [128, 697]], { kind: "guide", w: 3, e: 0.45 }, "guide")
     // Slingshot: the hypotenuse is live rubber, the other two sides are plain
     // wall so a ball cannot creep in behind it.
     var sling = add(seg(X(110), 556, X(172), 622, {
