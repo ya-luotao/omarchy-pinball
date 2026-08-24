@@ -95,7 +95,7 @@ Item {
       Text {
         textFormat: Text.PlainText
         text: "NEON CADET"
-        color: Neon.gold
+        color: "#e8e4f0"          // the original's header is silver, not gold
         font.family: hud.fontFamily
         font.pixelSize: hud.px(18)
         font.bold: true
@@ -104,13 +104,13 @@ Item {
       }
     }
 
-    // ---- score
+    // ---- score: the original's readout is a lavender LCD, not an amber one
     Rectangle {
       width: parent.width
       height: hud.px(84)
-      color: Qt.rgba(1, 0.82, 0.24, 0.05)
+      color: Qt.rgba(0.62, 0.5, 0.98, 0.06)
       border.width: 1
-      border.color: Qt.alpha(Neon.gold, 0.45)
+      border.color: Qt.alpha("#8a78d8", 0.5)
       radius: hud.px(4)
 
       Column {
@@ -130,13 +130,13 @@ Item {
           textFormat: Text.PlainText
           width: parent.width
           text: hud.scoreText
-          color: Neon.gold
+          color: "#bfa4fc"
           font.family: hud.fontFamily
           font.pixelSize: hud.px(34)
           font.bold: true
           horizontalAlignment: Text.AlignRight
           style: Text.Outline
-          styleColor: Qt.alpha(Neon.amber, 0.5)
+          styleColor: Qt.alpha("#6a54c8", 0.5)
         }
         Text {
           textFormat: Text.PlainText
@@ -159,7 +159,7 @@ Item {
         model: [
           { k: "BALL", v: hud.ballText, c: Neon.amber },
           { k: "BONUS", v: hud.multText, c: Neon.lime },
-          { k: "CHAIN", v: hud.comboText === "" ? "—" : hud.comboText.replace("COMBO ", ""), c: Neon.magenta }
+          { k: "CHAIN", v: hud.comboText === "" ? "—" : hud.comboText.replace("COMBO ", ""), c: Neon.violet }
         ]
 
         Rectangle {
@@ -279,7 +279,7 @@ Item {
               width: hud.px(8); height: hud.px(8)
               radius: width / 2
               anchors.verticalCenter: parent.verticalCenter
-              color: index < hud.fuel ? Neon.magenta : Qt.alpha(Neon.magenta, 0.12)
+              color: index < hud.fuel ? Neon.amber : Qt.alpha(Neon.amber, 0.12)
               Behavior on color { ColorAnimation { duration: 160 } }
             }
           }
@@ -287,13 +287,14 @@ Item {
       }
     }
 
-    // ---- mission
+    // ---- mission: the original's message text is the same lavender as the
+    // score, so the panel wears violet rather than neon magenta
     Rectangle {
       width: parent.width
       height: missionCol.implicitHeight + hud.px(20)
-      color: Qt.rgba(1, 0.18, 0.82, 0.05)
+      color: Qt.rgba(0.55, 0.42, 0.9, 0.06)
       border.width: 1
-      border.color: Qt.alpha(Neon.magenta, 0.4)
+      border.color: Qt.alpha(Neon.violet, 0.5)
       radius: hud.px(4)
 
       Column {
@@ -308,7 +309,7 @@ Item {
             textFormat: Text.PlainText
             width: parent.width - clock.width
             text: hud.missionName
-            color: Neon.magenta
+            color: "#c8b0f8"
             font.family: hud.fontFamily
             font.pixelSize: hud.px(13)
             font.bold: true
@@ -362,7 +363,7 @@ Item {
                 width: parent.width * Math.min(1, modelData.have / Math.max(1, modelData.need))
                 height: parent.height
                 radius: parent.radius
-                color: modelData.done ? Neon.lime : Neon.magenta
+                color: modelData.done ? Neon.lime : Neon.violet
                 Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
               }
             }

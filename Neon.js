@@ -1,27 +1,42 @@
 // Neon.js — the palette, shared by the canvas painter and the QML items so
-// the table and the HUD stay the same machine.
+// the table and the HUD stay the same machine. Named for the project, tuned
+// for the original: the colours below are sampled off the Space Cadet
+// playfield, not off a synthwave poster.
 
 var bg      = "#04060d"
 var floor0  = "#080e1c"
 var floor1  = "#050810"
 var grid    = "#0f2740"
-var cyan    = "#22e6ff"
-var magenta = "#ff2fd0"
-var violet  = "#8b5cf6"
-var lime    = "#a6ff3d"
-var amber   = "#ffb638"
-var ice     = "#dff6ff"
-var red     = "#ff3b5c"
+
+// Signal colours, kept for lamps and flashes but pulled back from full
+// saturation -- the original reserves pure colour for lit lamps only.
+var cyan    = "#58c4dc"
+var magenta = "#c85aa8"
+var violet  = "#7a5fd0"
+var lime    = "#9fc83c"
+var amber   = "#e8a832"
+var ice     = "#d8ecf4"
+var red     = "#e03828"
 var steel   = "#8fa8bd"
 
 // The classic table's colours: deep blue felt, yellow rubber and bumper
 // caps, a red plunger, warm LED gold on the backglass.
 var gold      = "#ffd23e"
-var fieldHi   = "#142a52"
-var fieldMid  = "#0b1a38"
-var fieldLo   = "#040a18"
-var steelBlue = "#7fb2e5"
-var deepRed   = "#e8452c"
+var fieldHi   = "#1b2c5e"
+var fieldMid  = "#101c42"
+var fieldLo   = "#060a1c"
+var steelBlue = "#7fa8d8"
+var deepRed   = "#c22a18"
+
+// The painted-metal vocabulary of the original's furniture: a dark navy
+// body, a lighter top edge where the light catches it, and the red trim
+// stripe the lower half of the table wears.
+var wallBody  = "#0e1838"
+var wallHi    = "#5a76ac"
+var trimRed   = "#b8281c"
+var metal     = "#c3cfdd"
+var metalDark = "#5c6c80"
+var vein      = "#3a5498"
 
 function rgba(hex, a) {
   var h = hex.replace("#", "")
@@ -34,7 +49,7 @@ function rgba(hex, a) {
 // Colour per collider kind, so the painter never has to special-case shapes.
 function kindColor(kind) {
   switch (kind) {
-  case "rubber": return gold
+  case "rubber": return trimRed
   case "bumper": return gold
   case "target": return amber
   case "node": return lime
