@@ -155,7 +155,7 @@ function build() {
   // down, into the hole again, forever.
   var blackhole = sensorCircle("blackhole", 260, 285, 15, {
     tag: "blackhole",
-    hole: { id: "blackhole", x: 260, y: 285, holdTime: 1.0, ejectVx: -1200, ejectVy: -1000 }
+    hole: { id: "blackhole", x: 260, y: 285, holdTime: 1.0, ejectVx: -300, ejectVy: -1350 }
   })
   sensors.push(blackhole)
   decals.push({ kind: "blackhole", x: 260, y: 285, r: 22 })
@@ -245,13 +245,30 @@ function build() {
   // So the targets are the head of the rail now, angled along it. A falling
   // ball glances off down the right side and is handed to the inlane; a
   // flipper shot rising from below-left still lands on their face and scores.
+  // Set down and out from the ramp mouth above them. Angling the targets fixed
+  // what they did to a falling ball but put their upper end in the corridor a
+  // left-flipper ramp shot rises through, and the chart showed it: the launch
+  // ramp went from reachable one swing in five to one in eleven. The ramp is
+  // how a mission is accepted, so a target bank that shadows it costs the
+  // whole rank ladder.
+  // One unbroken chain from the shooter-lane wall down to the inlane mouth,
+  // with the two targets sitting in it as its middle links. Built as separate
+  // pieces with gaps between them it was worse than useless: the gap between
+  // the upper guide and the target narrowed to fourteen units, under a ball's
+  // width, and the ball wedged there and stopped -- one dead pocket accounted
+  // for thirteen and a half thousand of the fourteen thousand low-speed
+  // samples in eighty balls. The slopes flatten as it descends and never
+  // reverse, so there is no vertex anywhere for a ball to sit in.
   var nodes = [
-    add(seg(390, 342, 414, 372, { kind: "node", w: 4, e: 0.62, tag: "node", id: "node1" })),
-    add(seg(418, 377, 442, 407, { kind: "node", w: 4, e: 0.62, tag: "node", id: "node2" }))
+    add(seg(478, 390, 454, 420, { kind: "node", w: 4, e: 0.62, tag: "node", id: "node1" })),
+    add(seg(454, 420, 434, 452, { kind: "node", w: 4, e: 0.62, tag: "node", id: "node2" }))
   ]
-  // The rail itself. It stops left of the divider's top (456, 596) on purpose:
-  // a rail that ends right of it hands every ball to the outlane instead.
-  addPoly([[442, 407], [462, 466], [440, 548]], { kind: "guide", e: 0.4, f: 0.03 }, "guide")
+  addPoly([[508, 366], [478, 390]], { kind: "guide", e: 0.4, f: 0.03 }, "guide")
+  // The foot drops the ball at x 428 -- inside the inlane mouth (414..456) and
+  // clear of the slingshot's wall, so the return is a lane feed and not a
+  // slingshot kick. It stops left of the divider's top on purpose: a rail that
+  // ends right of it hands every ball to the outlane instead.
+  addPoly([[434, 452], [428, 516]], { kind: "guide", e: 0.4, f: 0.03 }, "guide")
 
   // ---- re-entry kicker (left) ----------------------------------------------
   // The catch-and-fire saucer under the wormhole structure. Always live: a
@@ -336,11 +353,17 @@ function build() {
   sensors.push(sensorCircle("orbit", 40, 160, 22, { tag: "orbit" }))
   sensors.push(sensorCircle("skill", 280, 52, 14, { tag: "skill" }))
 
+  // The launch-ramp mouth. It is wide, and it has to be: accepting a mission
+  // goes through this shot and nothing else, so the whole rank ladder -- the
+  // whole of Space Cadet -- hangs off whether it can be hit on purpose. At a
+  // radius of 22 it was a needle: one swing in five reached it on the chart
+  // and two balls in ninety found it in play, which is a game with no missions
+  // in it. The original's ramp entrance is a ramp mouth, not a keyhole.
   // The launch-ramp hole: the cylinder scoops up anything climbing into it.
   // Measured against a full sweep of flip timings: the left flipper's
   // right-side corridor crosses (400,290) rising, so the mouth is wide there.
   // A ball still has to be moving up to be scooped -- falling balls pass.
-  var mouthR = sensorCircle("mouthR", 404, 300, 22, { tag: "rampRight", requireUp: 150, railSpec: "launch" })
+  var mouthR = sensorCircle("mouthR", 404, 300, 36, { tag: "rampRight", requireUp: 90, railSpec: "launch" })
   sensors.push(mouthR)
 
   // The in- and outlane rollovers sit in their channels and simply pay.
