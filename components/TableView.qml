@@ -50,7 +50,8 @@ Item {
       ctx.fillStyle = bed
       ctx.fillRect(0, 0, T.width, T.height)
 
-      // Starfield, seeded so it is the same sky every game.
+      // Starfield, seeded so it is the same sky every game. The red giant
+      // looming top-right is straight off the original table's art.
       var seed = 7
       function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
       for (var st = 0; st < 150; st++) {
@@ -73,19 +74,16 @@ Item {
         ctx.stroke()
       }
 
-      // The ringed planet above the bumpers, kept faint so the lane lamps and
-      // the skill arc still read on top of it.
+      // The red giant top-right, kept faint so the arch and lane lamps still
+      // read on top of it -- the original table's big red glow.
       ctx.save()
-      ctx.globalAlpha = 0.16
-      var planet = ctx.createRadialGradient(238, 96, 6, 260, 108, 62)
-      planet.addColorStop(0, Neon.steelBlue)
-      planet.addColorStop(0.7, "#3a5a8c")
-      planet.addColorStop(1, "#16264a")
-      ctx.fillStyle = planet
-      ctx.beginPath(); ctx.arc(260, 108, 56, 0, Math.PI * 2); ctx.fill()
-      ctx.strokeStyle = Neon.gold
-      ctx.lineWidth = 3
-      ctx.beginPath(); ctx.ellipse(260, 108, 86, 20, -0.32, 0, Math.PI * 2); ctx.stroke()
+      ctx.globalAlpha = 0.18
+      var giant = ctx.createRadialGradient(430, 40, 4, 430, 40, 90)
+      giant.addColorStop(0, "#e86a4a")
+      giant.addColorStop(0.6, "#8c3a2c")
+      giant.addColorStop(1, "rgba(20,10,16,0)")
+      ctx.fillStyle = giant
+      ctx.beginPath(); ctx.arc(430, 40, 90, 0, Math.PI * 2); ctx.fill()
       ctx.restore()
 
       var halo = ctx.createRadialGradient(260, 190, 20, 260, 190, 420)
@@ -103,6 +101,10 @@ Item {
       for (var gy = 20; gy < T.height; gy += 40) {
         ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(T.width, gy); ctx.stroke()
       }
+
+      // ---- decorations from the original's art: wormhole structure, gravity
+      // well spiral, hyperspace ring, the starburst behind the flippers
+      for (var dc = 0; dc < (T.decals ? T.decals.length : 0); dc++) paintDecal(ctx, T.decals[dc])
 
       // ---- ramps, drawn as a raised wire: two rails and rungs between them
       for (var r = 0; r < T.rails.length; r++) paintRail(ctx, T.rails[r])
@@ -140,17 +142,8 @@ Item {
       // ---- the shooter lane gets its own ladder so the eye reads it as a lane
       ctx.strokeStyle = Neon.rgba(Neon.amber, 0.16)
       ctx.lineWidth = 1
-      for (var ly = 300; ly < 860; ly += 26) {
+      for (var ly = 250; ly < 700; ly += 26) {
         ctx.beginPath(); ctx.moveTo(T.laneX + 6, ly); ctx.lineTo(T.rightX - 4, ly); ctx.stroke()
-      }
-
-      // ---- spinner: a hatched gate across the orbit lane
-      var sp = T.spinner
-      ctx.strokeStyle = Neon.rgba(Neon.ice, 0.5)
-      ctx.lineWidth = 1.4
-      for (var s = 0; s <= 6; s++) {
-        var sx = sp.x1 + (sp.x2 - sp.x1) * (s / 6)
-        ctx.beginPath(); ctx.moveTo(sx, sp.y1 - 7); ctx.lineTo(sx, sp.y1 + 7); ctx.stroke()
       }
 
       // ---- ramp mouths: a funnel of chevrons pointing up the ramp
@@ -265,6 +258,90 @@ Item {
         ctx.lineTo(mouth.x, y - 8)
         ctx.lineTo(mouth.x + 13, y)
         ctx.stroke()
+      }
+    }
+
+    // Render-only decorations, drawn under the furniture. Each kind mirrors a
+    // feature of the original table's art, redone as neon.
+    function paintDecal(ctx, d) {
+      if (d.kind === "wormhole") {
+        // The purple structure on the left: a rounded mass with a dark portal
+        // and an exit arrow pointing back into play.
+        ctx.save()
+        ctx.fillStyle = Neon.rgba(Neon.violet, 0.14)
+        ctx.strokeStyle = Neon.rgba(Neon.violet, 0.55)
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        if (ctx.roundRect) ctx.roundRect(d.x, d.y, d.w, d.h, 26)
+        else ctx.rect(d.x, d.y, d.w, d.h)
+        ctx.fill(); ctx.stroke()
+        // Steps up to the portal.
+        ctx.strokeStyle = Neon.rgba(Neon.gold, 0.5)
+        for (var i = 0; i < 3; i++) {
+          var sy = d.y + d.h - 34 - i * 26
+          ctx.beginPath(); ctx.moveTo(d.x + 52 + i * 10, sy); ctx.lineTo(d.x + 100 + i * 8, sy - 8); ctx.stroke()
+        }
+        // Exit arrow back into play.
+        ctx.fillStyle = Neon.rgba(Neon.magenta, 0.5)
+        ctx.beginPath()
+        ctx.moveTo(d.x + 108, d.y + d.h - 18)
+        ctx.lineTo(d.x + 136, d.y + d.h + 2)
+        ctx.lineTo(d.x + 112, d.y + d.h + 10)
+        ctx.closePath(); ctx.fill()
+        ctx.restore()
+      } else if (d.kind === "gravitywell") {
+        // The galaxy spiral: concentric dashed rings and a dotted lamp ring.
+        ctx.save()
+        for (var ring = 0; ring < 3; ring++) {
+          var rr = d.r * (1 - ring * 0.28)
+          ctx.strokeStyle = Neon.rgba(ring === 0 ? Neon.steelBlue : Neon.violet, 0.4 - ring * 0.08)
+          ctx.lineWidth = 1.6
+          ctx.setLineDash([6, 8])
+          ctx.beginPath(); ctx.arc(d.x, d.y, rr, ring * 0.9, ring * 0.9 + Math.PI * 1.6); ctx.stroke()
+        }
+        ctx.setLineDash([])
+        for (var dot = 0; dot < 14; dot++) {
+          var a = dot / 14 * Math.PI * 2
+          ctx.fillStyle = Neon.rgba(dot % 2 ? Neon.amber : Neon.ice, 0.55)
+          ctx.beginPath(); ctx.arc(d.x + Math.cos(a) * d.r * 0.82, d.y + Math.sin(a) * d.r * 0.82, 2.6, 0, Math.PI * 2); ctx.fill()
+        }
+        ctx.fillStyle = Neon.rgba(Neon.steelBlue, 0.10)
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill()
+        ctx.restore()
+      } else if (d.kind === "hyperspace") {
+        // Corner saucer trim plus the four progress lamps beside it.
+        ctx.save()
+        ctx.strokeStyle = Neon.rgba(Neon.ice, 0.5)
+        ctx.lineWidth = 2
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.stroke()
+        for (var i = 0; i < 4; i++) {
+          ctx.fillStyle = Neon.rgba(Neon.ice, 0.28)
+          ctx.beginPath(); ctx.arc(d.x - 30 + i * 16, d.y + d.r + 12, 4, 0, Math.PI * 2); ctx.fill()
+        }
+        ctx.restore()
+      } else if (d.kind === "blackhole") {
+        ctx.save()
+        ctx.fillStyle = "rgba(1,3,10,0.85)"
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill()
+        ctx.strokeStyle = Neon.rgba(Neon.violet, 0.6)
+        ctx.lineWidth = 2
+        ctx.setLineDash([4, 5])
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.stroke()
+        ctx.setLineDash([])
+        ctx.restore()
+      } else if (d.kind === "starburst") {
+        // The purple burst behind the flippers.
+        ctx.save()
+        ctx.fillStyle = Neon.rgba(Neon.violet, 0.16)
+        for (var i = -2; i <= 2; i++) {
+          var a = -Math.PI / 2 + i * 0.38
+          ctx.beginPath()
+          ctx.moveTo(d.x, d.y)
+          ctx.lineTo(d.x + Math.cos(a - 0.09) * 90, d.y + Math.sin(a - 0.09) * 90)
+          ctx.lineTo(d.x + Math.cos(a + 0.09) * 90, d.y + Math.sin(a + 0.09) * 90)
+          ctx.closePath(); ctx.fill()
+        }
+        ctx.restore()
       }
     }
 
@@ -448,6 +525,43 @@ Item {
       }
     }
 
+    // ---- re-entry kickers: the grey cylinders of the original, a brushed
+    // steel saucer that flashes when it fires
+    Repeater {
+      id: kickerRep
+      model: view.table && view.table.kickers ? view.table.kickers.length : 0
+
+      Item {
+        required property int index
+        property real flash: 0
+        readonly property var spec: view.table.kickers[index]
+        x: view.u(spec.x) - width / 2
+        y: view.u(spec.y) - height / 2
+        width: view.u(spec.r * 2.3)
+        height: width
+
+        Rectangle {
+          anchors.fill: parent
+          radius: width / 2
+          gradient: Gradient {
+            GradientStop { position: 0; color: Qt.alpha(Neon.steel, 0.55) }
+            GradientStop { position: 1; color: Qt.alpha(Neon.bg, 0.9) }
+          }
+          border.width: Math.max(1, view.u(1.4))
+          border.color: Qt.alpha(Neon.ice, 0.5 + parent.flash * 0.5)
+        }
+        Rectangle {
+          anchors.centerIn: parent
+          width: parent.width * 0.45
+          height: width
+          radius: width / 2
+          color: Qt.alpha(Neon.bg, 0.9)
+          border.width: 1
+          border.color: Qt.alpha(Neon.steel, 0.7)
+        }
+      }
+    }
+
     // ---- DATA lane lamps. A collected letter burns steady lime; the lit one
     // -- walked along by the flipper keys, and the skill shot's target on a
     // fresh ball -- pulses gold around it.
@@ -511,16 +625,16 @@ Item {
       }
     }
 
-    // ---- outlane lamps: kickback (left) and extra ball (right). The lamp is
-    // the sensor: dark solenoid, dead outlane.
+    // ---- outlane lamp: extra ball (right). The lamp is the sensor: dark
+    // means the outlane pays nothing extra.
     Repeater {
       id: lampRep
-      model: view.table ? 2 : 0
+      model: view.table ? 1 : 0
 
       Item {
         required property int index
-        readonly property var spec: index === 0 ? view.table.kickback : view.table.xball
-        readonly property color tint: index === 0 ? Neon.amber : Neon.lime
+        readonly property var spec: view.table.xball
+        readonly property color tint: Neon.lime
         property bool lit: spec && spec.active !== false
         x: view.u(spec ? spec.x : 0) - width / 2
         y: view.u(spec ? spec.y : 0) - height / 2
@@ -865,6 +979,10 @@ Item {
     for (i = 0; i < holeRep.count; i++) {
       it = holeRep.itemAt(i)
       if (it) it.flash = T.holes[i].flash
+    }
+    for (i = 0; i < kickerRep.count; i++) {
+      it = kickerRep.itemAt(i)
+      if (it) it.flash = T.kickers[i].flash
     }
     for (i = 0; i < laneRep.count; i++) {
       it = laneRep.itemAt(i)

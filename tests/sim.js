@@ -47,8 +47,6 @@ for (let n = 0; n < BALLS; n++) {
       Game.handleEvent(game, ev)
       // Requests would be served by the overlay; the bank reset matters here.
       for (const r of game.requests.splice(0)) {
-        if (r.type === "targetDown") T.targets[r.index].active = false
-        if (r.type === "targetReset") for (const tg of T.targets) tg.active = true
         if (r.type === "multiball") {
           for (let m = 0; m < Math.min(2, r.count - 1) && W.balls.length < 3; m++) {
             const spot = T.multiballSpawns[m % T.multiballSpawns.length]
@@ -58,6 +56,8 @@ for (let n = 0; n < BALLS; n++) {
           }
           game.multiballActive = true
         }
+        if (r.type === "wormholeOn") for (const s of T.sensors) if (s.tag === "wormhole") s.active = true
+        if (r.type === "wormholeOff") for (const s of T.sensors) if (s.tag === "wormhole") s.active = false
       }
     }
     W.events.length = 0
@@ -87,7 +87,7 @@ console.log(`drains=${drains} escapes=${escapes} nans=${nans} autoNudges=${stick
 console.log("shots reached:")
 for (const k of keys) console.log(`  ${k.padEnd(16)} ${tally[k]}`)
 
-const missing = ["bumper", "sling", "target", "spinner", "orbit", "lane", "rampLeftDone", "rampRightDone", "blackhole", "wormhole", "node", "skill", "flipper"]
+const missing = ["bumper", "sling", "mtarget", "orbit", "lane", "blackhole", "wormhole", "node", "skill", "flipper"]
   .filter(k => !tally[k])
 console.log(missing.length ? "NEVER REACHED: " + missing.join(", ") : "every scoring feature was reached")
 process.exit(escapes > 0 || nans > 0 ? 1 : 0)

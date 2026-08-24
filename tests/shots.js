@@ -7,14 +7,20 @@ const { load, buildWorld } = require("./harness")
 const Physics = load("Physics.js")
 const TableSpec = load("Table.js")
 
-const TARGETS = ["rampLeftDone", "rampRightDone", "orbit", "skill", "blackhole",
-                 "wormhole", "target", "node", "spinner", "bumper"]
+const TARGETS = ["rampRightDone", "orbit", "skill", "blackhole",
+                 "wormhole", "mtarget", "node", "hyperspace", "gravitywell",
+                 "kicker", "bumper"]
 
 function shot(side, delay) {
   const { T, W } = buildWorld(TableSpec, Physics)
+  // The wormhole only swallows while a mission, multiball or a DATA set has it
+  // lit. This chart asks whether a shot can be reached at all, so light it
+  // here: left dark, an unlit sensor reads as "cannot be hit" when the truth
+  // is only that it was switched off.
+  for (const s of T.sensors) if (s.tag === "wormhole") s.active = true
   const f = T.flippers[side === "left" ? "left" : "right"]
   // Drop the ball into the inlane on that side, the way the lane feeds it.
-  const b = Physics.makeBall(side === "left" ? 120 : 358, 720, T.ballRadius)
+  const b = Physics.makeBall(side === "left" ? 72 : 452, 620, T.ballRadius)
   b.vx = side === "left" ? 90 : -90
   b.launched = true
   W.balls = [b]
@@ -25,7 +31,7 @@ function shot(side, delay) {
     t += 1 / 240
     // Flip once, `delay` seconds after the ball first comes within reach.
     if (flipped < 0) {
-      const near = side === "left" ? (b.x < 230 && b.y > 800) : (b.x > 248 && b.y > 800)
+      const near = side === "left" ? (b.x < 215 && b.y > 690) : (b.x > 262 && b.y > 690)
       if (near) flipped = t + delay
     }
     fl.pressed = flipped > 0 && t >= flipped && t < flipped + 0.12
@@ -39,7 +45,7 @@ function shot(side, delay) {
 for (const side of ["left", "right"]) {
   const reach = {}
   let made = 0, tries = 0
-  for (let d = 0; d <= 0.22; d += 0.005) {
+  for (let d = 0; d <= 0.35; d += 0.008) {
     tries++
     const hit = shot(side, d)
     if (hit.size) made++

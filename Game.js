@@ -2,9 +2,11 @@
 // only reads physics events and answers with score, messages and requests
 // ("start multiball") that the overlay carries out.
 //
-// The structure is Space Cadet's: you knock down the selector bank to arm a
-// mission, shoot the hole to launch it, and finishing one promotes you a rank.
-// Nine ranks, cadet to fleet admiral.
+// The structure is the original Space Cadet's: hit one of the three mission
+// targets on the left wall to select a mission — the three targets offer the
+// mission at your rank, one above, and two above — then shoot the launch
+// ramp to accept it. Finishing a mission promotes you past every rank it
+// covered. Nine ranks, cadet to fleet admiral.
 
 var RANKS = [
   "CADET", "ENSIGN", "LIEUTENANT", "CAPTAIN", "LT COMMANDER",
@@ -13,71 +15,72 @@ var RANKS = [
 
 var MISSIONS = [
   {
-    id: "practice", name: "PRACTICE RUN",
-    brief: "Wake the bumpers up",
+    id: "practice", name: "PRACTICE MISSION",
+    brief: "Wake the attack bumpers up",
     goals: [{ key: "bumper", count: 6, label: "BUMPERS" }],
-    award: 25000
+    award: 500000
   },
   {
-    id: "selection", name: "SELECTION TEST",
-    brief: "Two firewall panels, then take the orbit",
-    goals: [{ key: "target", count: 2, label: "PANELS" }, { key: "orbit", count: 1, label: "ORBIT" }],
-    award: 40000
+    id: "launch", name: "LAUNCH TRAINING",
+    brief: "Two climbs of the launch ramp",
+    goals: [{ key: "rampRight", count: 2, label: "LAUNCH" }],
+    award: 600000
   },
   {
-    id: "plague", name: "COSMIC PLAGUE",
-    brief: "Two uplink runs before the clock dies",
-    goals: [{ key: "rampRight", count: 2, label: "UPLINK" }],
-    award: 65000, time: 75
+    id: "reentry", name: "REENTRY TRAINING",
+    brief: "Three re-entry lane roll-overs",
+    goals: [{ key: "reentry", count: 3, label: "RE-ENTRY" }],
+    award: 750000
   },
   {
-    id: "rescue", name: "SATELLITE RESCUE",
+    id: "science", name: "SCIENCE MISSION",
+    brief: "Three fuel targets",
+    goals: [{ key: "node", count: 3, label: "FUEL" }],
+    award: 900000
+  },
+  {
+    id: "rescue", name: "RESCUE MISSION",
     brief: "Spell DATA, then find the wormhole",
     goals: [{ key: "data", count: 1, label: "D-A-T-A" }, { key: "wormhole", count: 1, label: "WORMHOLE" }],
-    award: 80000
+    award: 1000000
+  },
+  {
+    id: "satellite", name: "SATELLITE RESCUE",
+    brief: "Two trips into the black hole",
+    goals: [{ key: "blackhole", count: 2, label: "BLACK HOLE" }],
+    award: 1250000
+  },
+  {
+    id: "recon", name: "RECONNAISSANCE",
+    brief: "Three full orbits of the arch",
+    goals: [{ key: "orbit", count: 3, label: "ORBIT" }],
+    award: 1500000
   },
   {
     id: "timewarp", name: "TIME WARP",
-    brief: "Twenty-five turns of the spinner",
-    goals: [{ key: "spin", count: 25, label: "SPIN" }],
-    award: 95000, time: 45
+    brief: "Two hyperspace jumps before the clock dies",
+    goals: [{ key: "hyperspace", count: 2, label: "HYPERSPACE" }],
+    award: 1750000, time: 60
   },
   {
-    id: "maelstrom", name: "MAELSTROM",
-    brief: "Two balls, two black holes",
-    goals: [{ key: "blackhole", count: 2, label: "BLACK HOLE" }],
-    award: 130000, multiball: 2
-  },
-  {
-    id: "insurrection", name: "STROUD INSURRECTION",
-    brief: "Two nodes and two boost runs",
-    goals: [{ key: "node", count: 2, label: "NODES" }, { key: "rampLeft", count: 2, label: "BOOST" }],
-    award: 150000
-  },
-  {
-    id: "biolab", name: "BIO LAB RESCUE",
-    brief: "Firewall twice, black hole once",
-    goals: [{ key: "bank", count: 2, label: "FIREWALL" }, { key: "blackhole", count: 1, label: "BLACK HOLE" }],
-    award: 175000, time: 90
-  },
-  {
-    id: "doomsday", name: "DOOMSDAY MACHINE",
-    brief: "Four boost runs and three uplinks",
-    goals: [{ key: "rampLeft", count: 4, label: "BOOST" }, { key: "rampRight", count: 3, label: "UPLINK" }],
-    award: 300000, time: 120, multiball: 3
+    id: "alien", name: "ALIEN MENACE",
+    brief: "Two gravity wells and a wormhole, two balls",
+    goals: [{ key: "gravitywell", count: 2, label: "GRAVITY" }, { key: "wormhole", count: 1, label: "WORMHOLE" }],
+    award: 2500000, multiball: 2
   }
 ]
 
 var SCORE = {
-  bumper: 500, bumperLit: 900, sling: 120, spin: 250, target: 1500,
-  bank: 12000, node: 2000, rampLeft: 6000, rampRight: 6000,
-  wormhole: 8000, blackhole: 12000, orbit: 4000, lane: 800,
-  data: 15000, skill: 30000, jackpot: 60000, unlit: 250, kickback: 1500,
-  laneLit: 2500
+  bumper: 1000, sling: 500, rollover: 2000, lane: 5000, laneLit: 15000,
+  skill: 50000, data: 100000, mtarget: 25000, node: 10000,
+  rampEntry: 10000, rampDone: 50000, blackhole: 40000, gravitywell: 25000,
+  wormhole: 30000, jackpot: 100000, kicker: 5000, hyperspace: 25000,
+  orbit: 20000, unlit: 500
 }
 
 var DATA_LETTERS = ["D", "A", "T", "A"]
 var LANE_IDS = ["laneD", "laneA1", "laneT", "laneA2"]
+var MULT_MAX = 4              // the original's multiplier ladder tops out at 4
 
 function newGame(opts) {
   var o = opts || ({})
@@ -94,30 +97,32 @@ function newGame(opts) {
     lanes: ({}),              // collected DATA letters this ball
     lanesDone: 0,
     // One of the four top lanes is lit at a time, same as the classic table:
-    // the flipper keys rotate the lamp, a pass through the lit lane pays more,
+    // the flipper keys walk the lamp, a pass through the lit lane pays more,
     // and landing the plunge in it is the skill shot.
     litLane: 0,
-    bankDown: [false, false, false],
-    bankCycles: 0,
-    missionIndex: 0,
-    missionArmed: false,
+    missionIndex: 0,          // missions below this are done
+    selected: 0,              // the mission the targets are offering
+    missionArmed: false,      // a target lit it; the ramp accepts it
     missionActive: false,
     missionTimeLeft: 0,
     progress: ({}),           // goal key -> count, for the active mission
-    counters: ({ bumper: 0, spin: 0, rampLeft: 0, rampRight: 0, blackhole: 0, wormhole: 0, node: 0, target: 0 }),
-    lastRamp: "",
+    counters: ({ bumper: 0, rampRight: 0, reentry: 0, blackhole: 0, wormhole: 0, node: 0, mtarget: 0, hyperspace: 0, gravitywell: 0, orbit: 0 }),
     ballAge: 0,
     ballSaveLeft: 0,          // seconds of ball save left on this ball
     savesUsed: 0,
     skillLive: false,
     jackpotLive: false,
     multiballActive: false,
-    // Cabinet lamps, classic style: the kickback starts lit and is relit by a
-    // D-A-T-A set; the extra-ball outlane is lit by a full set of engine
-    // lights, which the two node targets fill one lamp at a time.
-    kickbackLit: true,
+    // Hyperspace is a four-lamp ladder, same as the original: score, jackpot,
+    // ball save, extra ball — then it resets and starts climbing again.
+    hyper: 0,
     xballLit: false,
-    engine: 0,
+    fuel: 0,
+    // The wormholes only swallow while lit: a mission asking for one, a
+    // multiball jackpot window, or a dozen seconds after a DATA set. Dark,
+    // the ball rolls past the portal and on down the side.
+    wormholeTimer: 0,
+    wormholesLit: false,
     messages: [],
     requests: [],
     flash: 0, bigText: "", bigTextLeft: 0,
@@ -125,7 +130,7 @@ function newGame(opts) {
   }
 }
 
-function mission(game) { return MISSIONS[Math.min(game.missionIndex, MISSIONS.length - 1)] }
+function mission(game) { return MISSIONS[Math.min(game.selected, MISSIONS.length - 1)] }
 function rankName(game) { return RANKS[Math.min(game.rank, RANKS.length - 1)] }
 
 function say(game, text, kind) {
@@ -144,35 +149,58 @@ function request(game, type, payload) {
   game.requests.push(r)
 }
 
+// The multiplier multiplies everything, same as the original's ScoreMultiplier.
 function award(game, points, label) {
   if (game.tilted) return 0
-  var mult = game.multiballActive ? 2 : 1
-  var total = Math.round(points * mult)
+  var total = Math.round(points * game.multiplier)
   game.score += total
   if (label) say(game, label + "  +" + formatScore(total))
   return total
 }
 
-// A shot inside two and a half seconds of the last one keeps the chain alive;
-// long chains are where the big numbers come from.
+// A shot inside two and a half seconds of the last one keeps the chain alive.
 function combo(game) {
   if (game.tilted) return
   game.comboLeft = 2.5
   game.combo++
   if (game.combo >= 3) {
-    var bonus = game.combo * 1200
+    var bonus = game.combo * 5000
     game.score += bonus
     say(game, "COMBO x" + game.combo + "  +" + formatScore(bonus), "good")
   }
 }
 
-// ------------------------------------------------------------------ missions
-
-function goalTotal(m) {
-  var n = 0
-  for (var i = 0; i < m.goals.length; i++) n += m.goals[i].count
-  return n
+// The wormhole lamps follow game state; emit the switch only on a change so
+// the overlay is not toggling sensors every frame.
+function syncWormholes(game) {
+  var lit = !game.tilted && (
+    game.multiballActive ||
+    game.wormholeTimer > 0 ||
+    (game.missionActive && (function () {
+      var m = mission(game)
+      for (var i = 0; i < m.goals.length; i++) {
+        var g = m.goals[i]
+        if (g.key === "wormhole" && (game.progress[g.key] || 0) < g.count) return true
+      }
+      return false
+    })()))
+  if (lit === game.wormholesLit) return
+  game.wormholesLit = lit
+  request(game, lit ? "wormholeOn" : "wormholeOff", {})
+  if (lit) say(game, "WORMHOLE LIT", "good")
 }
+
+function stepMultiplier(game, why) {
+  if (game.multiplier < MULT_MAX) {
+    game.multiplier++
+    shout(game, "BONUS x" + game.multiplier, 1.4)
+    say(game, why + " — BONUS x" + game.multiplier, "good")
+  } else {
+    award(game, SCORE.data, why)
+  }
+}
+
+// ------------------------------------------------------------------ missions
 
 function goalDone(game, m) {
   for (var i = 0; i < m.goals.length; i++) {
@@ -182,11 +210,17 @@ function goalDone(game, m) {
   return true
 }
 
-function armMission(game) {
-  if (game.missionActive || game.missionArmed) return
+// A mission target offers a mission: sel1 the one at your rank, sel2 the one
+// above, sel3 two above — the original's three-level selection. The harder
+// the mission you accept, the more ranks it promotes you through.
+function selectMission(game, idx) {
+  if (game.missionActive) return
+  var offer = Math.min(game.missionIndex + idx, MISSIONS.length - 1)
+  game.selected = offer
   game.missionArmed = true
-  say(game, "FIREWALL DOWN — BLACK HOLE LIT", "good")
-  shout(game, "MISSION READY", 1.8)
+  say(game, "SELECTED: " + MISSIONS[offer].name, "good")
+  say(game, "SHOOT LAUNCH RAMP TO ACCEPT")
+  shout(game, "MISSION SELECTED", 1.6)
   request(game, "sfx", { name: "arm" })
 }
 
@@ -196,7 +230,7 @@ function launchMission(game) {
   game.missionActive = true
   game.progress = ({})
   game.missionTimeLeft = m.time || 0
-  say(game, "LAUNCH: " + m.name, "good")
+  say(game, "ACCEPTED: " + m.name, "good")
   say(game, m.brief)
   shout(game, m.name, 2.2)
   request(game, "sfx", { name: "launch" })
@@ -217,25 +251,19 @@ function completeMission(game) {
   game.missionActive = false
   game.missionTimeLeft = 0
   game.progress = ({})
-  var pay = m.award * (1 + game.rank * 0.15)
-  game.score += Math.round(pay)
-  say(game, "MISSION COMPLETE  +" + formatScore(pay), "good")
-  promote(game)
-  if (game.missionIndex < MISSIONS.length - 1) game.missionIndex++
-  request(game, "sfx", { name: "complete" })
-}
-
-function promote(game) {
-  if (game.rank < RANKS.length - 1) game.rank++
+  award(game, m.award, "MISSION COMPLETE")
+  // The mission promotes past every rank it covered: accepting a mission two
+  // levels up and finishing it skips both rungs, same as the original.
+  var done = game.selected + 1
+  if (done > game.missionIndex) {
+    game.missionIndex = done
+    game.rank = Math.min(game.missionIndex, RANKS.length - 1)
+  }
+  game.selected = Math.min(game.missionIndex, MISSIONS.length - 1)
   shout(game, "PROMOTED — " + rankName(game), 2.6)
   say(game, "RANK: " + rankName(game), "good")
   game.flash = 1
-  // A rank worth celebrating buys another ball; the ladder should not end
-  // just because the third one drained.
-  if (game.rank === 3 || game.rank === 6) {
-    game.extraBalls++
-    say(game, "EXTRA BALL", "good")
-  }
+  request(game, "sfx", { name: "complete" })
 }
 
 function progressGoal(game, key, amount) {
@@ -249,35 +277,6 @@ function progressGoal(game, key, amount) {
 }
 
 // ---------------------------------------------------------------- shot events
-
-function bankState(game) {
-  return game.bankDown[0] && game.bankDown[1] && game.bankDown[2]
-}
-
-function hitTarget(game, id) {
-  var idx = id === "sel1" ? 0 : (id === "sel2" ? 1 : 2)
-  if (game.bankDown[idx]) return
-  game.bankDown[idx] = true
-  game.counters.target++
-  award(game, SCORE.target, "FIREWALL " + (idx + 1))
-  progressGoal(game, "target", 1)
-  combo(game)
-  request(game, "sfx", { name: "target" })
-  request(game, "targetDown", { index: idx })
-  if (bankState(game)) {
-    game.bankCycles++
-    award(game, SCORE.bank, "FIREWALL DOWN")
-    progressGoal(game, "bank", 1)
-    request(game, "targetReset", {})
-    game.bankDown = [false, false, false]
-    if (!game.missionActive) armMission(game)
-    else {
-      // Dropping the bank mid-mission is worth a multiplier step instead.
-      if (game.multiplier < 6) game.multiplier++
-      shout(game, "BONUS x" + game.multiplier, 1.4)
-    }
-  }
-}
 
 // The classic lane-lamp rotation: every flipper press walks the lit lamp one
 // lane over. dir is -1 for the left flipper, +1 for the right.
@@ -321,20 +320,38 @@ function hitLane(game, id, letter) {
   if (!all) return
   game.lanes = ({})
   game.lanesDone++
-  if (game.multiplier < 6) game.multiplier++
   award(game, SCORE.data, "D-A-T-A COMPLETE")
-  shout(game, "BONUS x" + game.multiplier, 1.4)
+  stepMultiplier(game, "D-A-T-A")
+  // A full set lights the wormholes for a while, same as the classic table.
+  game.wormholeTimer = 12
   progressGoal(game, "data", 1)
-  // A full set relights the kickback, same as the classic table.
-  if (!game.kickbackLit) {
-    game.kickbackLit = true
-    say(game, "KICKBACK LIT", "good")
-    request(game, "kickbackOn", {})
+}
+
+// Hyperspace's four-lamp ladder: score, jackpot, ball save, extra ball.
+function hitHyperspace(game) {
+  game.counters.hyperspace++
+  progressGoal(game, "hyperspace", 1)
+  combo(game)
+  var step = game.hyper
+  game.hyper = (game.hyper + 1) % 4
+  if (step === 0) {
+    award(game, SCORE.hyperspace, "HYPERSPACE")
+  } else if (step === 1) {
+    award(game, SCORE.jackpot, "HYPERSPACE JACKPOT")
+    shout(game, "JACKPOT", 1.6)
+  } else if (step === 2) {
+    game.ballSaveLeft = Math.max(game.ballSaveLeft, BALL_SAVE_TIME)
+    award(game, SCORE.hyperspace, "BALL SAVE LIT")
+    shout(game, "BALL SAVE", 1.4)
+  } else {
+    if (!game.xballLit) {
+      game.xballLit = true
+      say(game, "EXTRA BALL LIT", "good")
+      request(game, "xballOn", {})
+    }
+    award(game, SCORE.hyperspace, "HYPERSPACE")
   }
-  if (game.multiplier >= 5 && game.lanesDone === 4) {
-    game.extraBalls++
-    say(game, "EXTRA BALL", "good")
-  }
+  request(game, "sfx", { name: "eject" })
 }
 
 function handleEvent(game, ev) {
@@ -344,7 +361,7 @@ function handleEvent(game, ev) {
   switch (ev.tag) {
   case "bumper":
     game.counters.bumper++
-    award(game, game.missionActive ? SCORE.bumperLit : SCORE.bumper, "")
+    award(game, SCORE.bumper, "")
     progressGoal(game, "bumper", 1)
     // The pop's pitch climbs with the live combo chain -- the table audibly
     // heats up while a rally is running, same as the classic chimes.
@@ -354,43 +371,36 @@ function handleEvent(game, ev) {
     award(game, SCORE.sling, "")
     request(game, "sfx", { name: "sling" })
     break
-  case "spinner":
-    // A fast pass spins the wheel more than once.
-    var revs = Math.max(1, Math.round(Math.abs(ev.speed || 0) / 320))
-    game.counters.spin += revs
-    award(game, SCORE.spin * revs, "SPINNER x" + revs)
-    progressGoal(game, "spin", revs)
+  case "mtarget":
+    game.counters.mtarget++
+    award(game, SCORE.mtarget, "MISSION TARGET")
     combo(game)
-    break
-  case "target":
-    hitTarget(game, ev.id)
+    request(game, "sfx", { name: "target" })
+    if (!game.missionActive) {
+      var idx = ev.id === "sel1" ? 0 : (ev.id === "sel2" ? 1 : 2)
+      selectMission(game, idx)
+    }
     break
   case "node":
     game.counters.node++
-    award(game, SCORE.node, "NODE")
+    award(game, SCORE.node, "FUEL")
     progressGoal(game, "node", 1)
     combo(game)
     request(game, "sfx", { name: "node" })
-    // Node hits fill the engine lights one at a time; a full engine steps
-    // the bonus multiplier and lights the extra-ball outlane.
+    // Three fuel targets step the bonus multiplier, same as the original's
+    // top-target ladder.
     if (!game.tilted) {
-      game.engine++
-      if (game.engine >= 3) {
-        game.engine = 0
-        if (game.multiplier < 6) game.multiplier++
-        shout(game, "ENGINE BOOST — BONUS x" + game.multiplier, 1.4)
-        say(game, "ENGINE LIT — BONUS x" + game.multiplier, "good")
-        if (!game.xballLit) {
-          game.xballLit = true
-          say(game, "EXTRA BALL LIT", "good")
-          request(game, "xballOn", {})
-        }
+      game.fuel++
+      if (game.fuel >= 3) {
+        game.fuel = 0
+        stepMultiplier(game, "FUEL FULL")
       } else {
-        say(game, "ENGINE " + game.engine + " / 3")
+        say(game, "FUEL " + game.fuel + " / 3")
       }
     }
     break
   case "orbit":
+    game.counters.orbit++
     award(game, SCORE.orbit, "ORBIT")
     progressGoal(game, "orbit", 1)
     combo(game)
@@ -399,45 +409,37 @@ function handleEvent(game, ev) {
     hitLane(game, ev.id, (ev.sensor && ev.sensor.letter) || "")
     break
   case "rollover":
-    award(game, SCORE.lane, "")
+    game.counters.reentry++
+    award(game, SCORE.rollover, "RE-ENTRY")
+    progressGoal(game, "reentry", 1)
     break
   case "skill":
     // The arch crown pays like an orbit. The skill shot itself lives in the
     // lit top lane now, where the classic table puts it.
     award(game, SCORE.orbit, "ARCH")
     break
-  case "rampLeftDone":
-    game.counters.rampLeft++
-    award(game, SCORE.rampLeft, "BOOST RAMP")
-    progressGoal(game, "rampLeft", 1)
-    combo(game)
-    if (game.lastRamp === "right") award(game, 8000, "RAMP COMBO")
-    game.lastRamp = "left"
+  case "rampRight":
+    award(game, SCORE.rampEntry, "")
     break
   case "rampRightDone":
     game.counters.rampRight++
-    award(game, SCORE.rampRight, "UPLINK RAMP")
-    progressGoal(game, "rampRight", 1)
+    award(game, SCORE.rampDone, "LAUNCH RAMP")
     combo(game)
-    if (game.lastRamp === "left") award(game, 8000, "RAMP COMBO")
-    game.lastRamp = "right"
+    // The ramp accepts the selected mission, full stop -- that is what the
+    // ramp is for on the classic table.
+    if (game.missionArmed && !game.missionActive) launchMission(game)
+    else progressGoal(game, "rampRight", 1)
     break
   case "blackhole":
     game.counters.blackhole++
-    if (!game.missionActive) {
-      // The hole starts the mission, full stop. Gating it behind a completed
-      // firewall bank meant a mission began about once every other game, and
-      // since one completed mission is one rank, the nine-rank ladder was
-      // unreachable in three balls -- seven ranks and seven missions of it
-      // were content nobody would ever see. The bank still matters: it is what
-      // picks the mission you are about to fly, and it pays for the privilege.
-      launchMission(game)
-    } else if (game.missionActive) {
-      award(game, SCORE.blackhole, "BLACK HOLE")
-      progressGoal(game, "blackhole", 1)
-    } else {
-      award(game, SCORE.blackhole, "BLACK HOLE")
-    }
+    award(game, SCORE.blackhole, "BLACK HOLE")
+    progressGoal(game, "blackhole", 1)
+    combo(game)
+    break
+  case "gravitywell":
+    game.counters.gravitywell++
+    award(game, SCORE.gravitywell, "GRAVITY WELL")
+    progressGoal(game, "gravitywell", 1)
     combo(game)
     break
   case "wormhole":
@@ -451,23 +453,18 @@ function handleEvent(game, ev) {
     progressGoal(game, "wormhole", 1)
     combo(game)
     break
+  case "hyperspace":
+    hitHyperspace(game)
+    break
+  case "kicker":
+    award(game, SCORE.kicker, "KICKER")
+    break
   case "railback":
     say(game, "RAMP REJECT", "bad")
     break
-  case "kickback":
-    // The lit kickback caught the ball in the left outlane and fired it back
-    // out along the return slide. Once per lamp: it goes dark until relit.
-    // Tilt kills the solenoid outright -- the event should not even arrive,
-    // but a stale one must not consume the lamp.
-    if (game.tilted) break
-    award(game, SCORE.kickback, "KICKBACK")
-    shout(game, "KICKBACK", 1.2)
-    game.kickbackLit = false
-    request(game, "kickbackOff", {})
-    request(game, "sfx", { name: "kickback" })
-    break
   case "xball":
-    // Detection only -- the ball still drains. Lit by a full engine.
+    // Detection only -- the ball still drains. Lit by the fourth hyperspace
+    // lamp, same as the classic table's extra-ball light.
     if (!game.xballLit || game.tilted) break
     game.xballLit = false
     game.extraBalls++
@@ -485,14 +482,12 @@ function handleEvent(game, ev) {
   case "drain":
     break
   }
+  syncWormholes(game)
 }
 
 // -------------------------------------------------------------------- clock
 
-// Ball save: the first seconds of a fresh ball are on the house. A ball lost
-// to a bad plunge or a first unlucky bounce comes straight back instead of
-// costing the ball -- the same courtesy every modern machine extends, and the
-// difference between a table that teaches and one that just punishes.
+// Ball save: the first seconds of a fresh ball are on the house.
 var BALL_SAVE_TIME = 8
 
 function launched(game, charge) {
@@ -535,10 +530,12 @@ function tick(game, dt) {
   game.ballAge += dt
   if (game.ballSaveLeft > 0) game.ballSaveLeft -= dt
   if (game.skillLive && game.ballAge > 6) game.skillLive = false
+  if (game.wormholeTimer > 0) game.wormholeTimer -= dt
   if (game.missionActive && game.missionTimeLeft > 0) {
     game.missionTimeLeft -= dt
     if (game.missionTimeLeft <= 0) failMission(game, "OUT OF TIME")
   }
+  syncWormholes(game)
 }
 
 // A nudge is free until it is not: three hard shoves and the table goes dead
@@ -551,11 +548,9 @@ function nudge(game) {
     game.tilted = true
     say(game, "TILT — FLIPPERS DEAD", "bad")
     shout(game, "TILT", 2.2)
-    // Tilt kills the outlane solenoids too; the lamps themselves survive and
-    // come back with the next ball.
-    request(game, "kickbackOff", {})
     request(game, "xballOff", {})
     request(game, "sfx", { name: "tilt" })
+    syncWormholes(game)
     return true
   }
   if (game.tilt > 0.55) say(game, "TILT WARNING", "bad")
@@ -564,11 +559,10 @@ function nudge(game) {
 
 // ------------------------------------------------------------ ball lifecycle
 
-// Lane letters and the firewall bank are collected progress, not per-ball
-// state: both survive the drain. Wiping them every ball meant the missions
-// that ask for a full set wanted it inside a single ball, and measured over
-// fourteen games, SATELLITE RESCUE was started four times and finished none --
-// which walled off the five missions and five ranks behind it.
+// Lane letters survive the drain: they are collected progress, not per-ball
+// state. The mission survives the drain too -- every mission past the first
+// wants several shots, and measured, cancelling on the drain meant missions
+// were started three times for every one that finished.
 function beginBall(game) {
   game.state = "ready"
   game.tilt = 0
@@ -578,24 +572,19 @@ function beginBall(game) {
   game.skillLive = false
   game.combo = 0
   game.comboLeft = 0
-  game.lastRamp = ""
   game.multiballActive = false
-  // The firewall bank does NOT reset with the ball. Drop targets on a real
-  // machine stay down until the bank falls, and resetting all three every ball
-  // meant arming a mission took three target hits inside a single ball -- it
-  // happened about once in a dozen games, which left eight of the nine
-  // missions and most of the rank ladder as content nobody would ever see.
   say(game, "BALL " + game.ball + " — PULL THE PLUNGER")
-  // The outlane solenoids are physical: tilt switches them off mid-ball, so
-  // every new ball re-syncs them to the lamps the game still has lit.
-  request(game, game.kickbackLit ? "kickbackOn" : "kickbackOff", {})
+  // The outlane lamp is physical: tilt switches it off mid-ball, so every
+  // new ball re-syncs it to the state the game still has lit.
   request(game, game.xballLit ? "xballOn" : "xballOff", {})
+  syncWormholes(game)
 }
 
 function bonusValue(game) {
   var c = game.counters
-  var base = 8000 + c.bumper * 150 + c.spin * 60 + (c.rampLeft + c.rampRight) * 1500
-    + c.blackhole * 2500 + c.node * 800 + c.target * 400
+  var base = 50000 + c.bumper * 3000 + c.rampRight * 25000 + c.reentry * 8000
+    + c.blackhole * 20000 + c.wormhole * 15000 + c.node * 8000 + c.mtarget * 12000
+    + c.orbit * 15000 + c.hyperspace * 18000 + c.gravitywell * 16000
   return Math.round(base * game.multiplier)
 }
 
@@ -606,14 +595,9 @@ function endBall(game) {
   game.score += bonus
   if (game.tilted) say(game, "BONUS FORFEIT — TILT", "bad")
   else say(game, "BONUS x" + game.multiplier + "  +" + formatScore(bonus), "good")
-  // The mission is NOT cancelled by the drain. A ball here lives some fifteen
-  // seconds, and every mission past the first wants several shots, so
-  // cancelling on the drain meant missions were started three times for every
-  // one that finished and the ladder stopped dead at the fourth rank. The
-  // clock, for the timed ones, stops by itself: tick() only counts down while
-  // a ball is in play.
   game.multiplier = 1
-  game.counters = ({ bumper: 0, spin: 0, rampLeft: 0, rampRight: 0, blackhole: 0, wormhole: 0, node: 0, target: 0 })
+  game.hyper = 0
+  game.counters = ({ bumper: 0, rampRight: 0, reentry: 0, blackhole: 0, wormhole: 0, node: 0, mtarget: 0, hyperspace: 0, gravitywell: 0, orbit: 0 })
   if (game.extraBalls > 0) {
     game.extraBalls--
     say(game, "SHOOT AGAIN", "good")
@@ -640,19 +624,17 @@ function endBall(game) {
 // overlay paints a pulsing ring at each lit spot: the same trick a real
 // machine uses to make nine missions readable at speed.
 var HINT_FOR_GOAL = {
-  target: ["target"], bank: ["target"], orbit: ["orbit"],
-  rampLeft: ["rampLeft"], rampRight: ["rampRight"],
-  data: ["data"], spin: ["spinner"], node: ["node"],
-  blackhole: ["blackhole"], wormhole: ["wormhole"]
+  mtarget: ["target"], orbit: ["orbit"],
+  rampRight: ["rampRight"], reentry: ["target"],
+  data: ["data"], node: ["node"], bumper: ["data"],
+  blackhole: ["blackhole"], wormhole: ["wormhole"],
+  hyperspace: ["hyperspace"], gravitywell: ["gravitywell"]
 }
 
 function shotHints(game) {
   var h = ({})
   if (game.state === "over" || game.tilted) return h
   if (game.skillLive) h.data = true     // the skill shot is the lit top lane
-  // Lit outlane lamps are shots too: the player should be able to read off
-  // the playfield that the kickback or the extra ball is live.
-  if (game.kickbackLit) h.kickback = true
   if (game.xballLit) h.xball = true
   var i, ids
   if (game.missionActive) {
@@ -665,11 +647,10 @@ function shotHints(game) {
     }
     // A jackpot shot outranks everything else while multiball runs.
     if (game.multiballActive) h.wormhole = true
+  } else if (game.missionArmed) {
+    h.rampRight = true                  // the ramp accepts
   } else {
-    // No mission live: the loop is knock the firewall down, shoot the hole.
-    // The hole always launches, so it never goes dark.
-    if (!bankState(game)) h.target = true
-    h.blackhole = true
+    h.target = true                     // the targets select
   }
   return h
 }
@@ -686,17 +667,15 @@ function missionLines(game) {
       out.push({ label: g.label, have: have, need: g.count, done: have >= g.count })
     }
   } else {
-    var down = 0
-    for (var b = 0; b < 3; b++) if (game.bankDown[b]) down++
-    out.push({ label: "FIREWALL BONUS", have: down, need: 3, done: game.missionArmed })
+    out.push({ label: "RANK PROGRESS", have: game.missionIndex, need: 9, done: false })
   }
   return out
 }
 
 function missionHeadline(game) {
   if (game.missionActive) return mission(game).name
-  if (game.missionArmed) return "LIT: " + mission(game).name
-  return "NEXT: " + mission(game).name
+  if (game.missionArmed) return "ACCEPT: " + mission(game).name
+  return "NEXT: " + MISSIONS[Math.min(game.missionIndex, MISSIONS.length - 1)].name
 }
 
 function missionHint(game) {
@@ -704,11 +683,8 @@ function missionHint(game) {
   // so while it waits.
   if (game.state === "ready") return "Skill shot: drop the plunge into the lit D-A-T-A lane"
   if (game.missionActive) return mission(game).brief
-  // The hole always launches the mission. Dropping the bank first lights it
-  // and pays a bonus, so the hint names the shot that works either way rather
-  // than the one that used to be compulsory.
-  if (game.missionArmed) return "Black hole is lit — shoot it"
-  return "Shoot the black hole to launch"
+  if (game.missionArmed) return "Shoot the launch ramp to accept"
+  return "Hit a mission target to select"
 }
 
 // --------------------------------------------------------------- persistence

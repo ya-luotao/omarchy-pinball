@@ -9,11 +9,11 @@ A full pinball table on the [Omarchy](https://omarchy.org) shell overlay (Omarch
 
 Summon it, play a ball, press `ESC`. The game is left exactly where you stopped, so the next summon picks the same ball back up — it is a break from work, not another thing to finish.
 
-- **A real table, not a toy** — a shooter lane with a one-way gate, an orbit around the arch, a pop-bumper cluster, a drop-target bank, two climbing ramps, two saucers, a spinner, slingshots, in- and outlanes, and a drain between the flippers.
+- **A real table, not a toy** — a shooter lane with a one-way gate, an orbit around the arch, the hyperspace kickout under its spill, a pop-bumper cluster, the black hole below them, the gravity well dead centre, a wormhole that teleports when lit, three mission targets, two fuel targets, a re-entry kicker, the launch ramp up the right wall, slingshots, in- and outlanes, and a drain between the flippers.
 - **Physics in table units** — a 22-unit ball, a playfield tilted about six degrees, flipper tips that sweep at six metres a second. Contact points carry the flipper's own velocity, so a ball met at the tip leaves harder than one met at the base, and aiming off the tip is a thing you can learn. The stroke is asymmetric like a real machine's: the solenoid snaps the flipper up at full speed and gravity brings it back at less than half that, so trapping is something you do rather than something that happens.
 - **Ball save** — the first eight seconds of every ball are on the house. A drain in the window comes straight back out of the lane at three-quarter power, and the mission you were flying carries on through it.
-- **Shot lights** — a pulsing ring marks every shot the table is asking for right now: the mission's remaining goals, the firewall bank when it matters, the wormhole while multiball is paying jackpots.
-- **Nine missions, nine ranks** — knock the firewall bank down to light the black hole, shoot it to fly a mission, finish one to be promoted. Cadet to Fleet Admiral, with an extra ball at two of the rungs.
+- **Shot lights** — a pulsing ring marks every shot the table is asking for right now: the mission targets when none is selected, the launch ramp once one is, the mission's remaining goals, the wormhole while multiball is paying jackpots.
+- **Nine missions, nine ranks** — hit a mission target to select one of three on offer, shoot the launch ramp to accept it, finish it to be promoted. Cadet to Fleet Admiral, with an extra ball at the top of the hyperspace ladder.
 - **Skill shot, combos, D-A-T-A lanes, multiball and jackpots** — and a tilt that goes dead if you shove the cabinet three times, same as leaning on the real thing. One of the four top lanes is always lit: the flipper keys walk the lamp along, a lit pass pays triple, and the plunge that drops into it is the skill shot. A drained ball tallies its bonus with the lights ticking, and a tilt forfeits it.
 - **Bar widget** — the table in eight strokes; the tooltip carries your best score and highest rank, the panel sets balls per game and sound.
 
@@ -80,30 +80,31 @@ omarchy-shell shell summon luotao.pinball '{"balls": 5, "sound": false}'
 | Shot | |
 |---|---|
 | **SKILL** | drop the plunge into the lit D-A-T-A lane — walk the lamp with the flipper keys before you let go of SPACE |
-| **ORBIT** | all the way round the arch and back down the firewall lane |
-| **SPIN** | the spinner in the firewall lane; a fast pass spins it several times |
-| **FIREWALL** | the three-panel drop bank. The panels stay down between balls; dropping all three lights the black hole and pays a bonus |
-| **BLACK HOLE** | launches the mission you are on |
-| **WORMHOLE** | teleports the ball out over the left flipper, ready for the catch; worth a jackpot during multiball |
-| **BOOST** / **UPLINK** | the two ramps. Both climb, so a soft shot loses its speed and rolls back out — the rejection is part of the shot |
-| **D-A-T-A** | the four top lanes. A full set steps the bonus multiplier; the lit lane pays triple |
-| **NODE** | two standup targets on the right |
+| **ORBIT** | all the way round the arch and off the left spill |
+| **MISSION** | the three standups on the left wall. Each selects a mission — your rank's, one above, or two above — and the launch ramp accepts it |
+| **LAUNCH** | the ramp. The cylinder at mid-right scoops up a climbing shot and lifts it onto the wire, up the right wall and over the arch. A soft shot rolls back out — the rejection is part of the shot |
+| **HYPERSPACE** | the corner saucer under the orbit's spill. A four-lamp ladder: score, jackpot, ball save, extra ball |
+| **BLACK HOLE** | the kickout below the bumpers; swallows and fires back over the left bumper |
+| **GRAVITY WELL** | the galaxy dead centre — a slow ball that wanders in is flung back out |
+| **WORMHOLE** | lit by a mission, multiball or a D-A-T-A set. Teleports across the table; worth a jackpot during multiball. Dark, the ball rolls past into the re-entry kicker |
+| **D-A-T-A** | the four lanes under the arch. A full set steps the bonus multiplier and lights the wormholes; the lit lane pays triple |
+| **FUEL** | two standup targets on the right; three hits step the multiplier (caps at x4) |
 
 ## Missions
 
 | # | Mission | |
 |---|---|---|
-| 1 | Practice Run | wake the bumpers up |
-| 2 | Selection Test | two firewall panels, then the orbit |
-| 3 | Cosmic Plague | two uplink runs against the clock |
-| 4 | Satellite Rescue | spell D-A-T-A, then find the wormhole |
-| 5 | Time Warp | twenty-five turns of the spinner |
-| 6 | Maelstrom | two balls, two black holes |
-| 7 | Stroud Insurrection | two nodes and two boost runs |
-| 8 | Bio Lab Rescue | the firewall twice, the black hole once |
-| 9 | Doomsday Machine | both ramps, over and over |
+| 1 | Practice Mission | wake the attack bumpers up |
+| 2 | Launch Training | two climbs of the launch ramp |
+| 3 | Reentry Training | three re-entry lane roll-overs |
+| 4 | Science Mission | three fuel targets |
+| 5 | Rescue Mission | spell D-A-T-A, then find the wormhole |
+| 6 | Satellite Rescue | two trips into the black hole |
+| 7 | Reconnaissance | three full orbits of the arch |
+| 8 | Time Warp | two hyperspace jumps against the clock |
+| 9 | Alien Menace | two gravity wells and a wormhole, with two balls |
 
-A mission survives the drain: lose the ball mid-mission and it is still running when the next one is served, with its clock stopped in between. Collected progress — the firewall bank, the D-A-T-A letters — carries across balls too.
+A mission survives the drain: lose the ball mid-mission and it is still running when the next one is served, with its clock stopped in between. Collected progress — the D-A-T-A letters — carries across balls too. Selecting a mission above your rank and finishing it promotes you past every rank it covered.
 
 ## Scores
 

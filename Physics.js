@@ -336,8 +336,18 @@ function stepHeld(world, b, h) {
   if (b.holdLeft > 0) return
   b.mode = "free"
   if (b.ejectX !== undefined) { b.x = b.ejectX; b.y = b.ejectY }
-  b.vx = b.ejectVx
-  b.vy = b.ejectVy
+  // A coil never fires the same twice, and here that is not a flourish but a
+  // structural need. A perfectly repeatable eject makes every hole the fixed
+  // point of a cycle: measured, the black hole threw the ball onto the left
+  // kicker, which threw it back into the black hole, forever -- nine ejects a
+  // ball, and a ball that never drains is as broken as one that always does.
+  // A few degrees of spread and a few percent of strength breaks every such
+  // cycle at once, instead of hand-aiming each hole to dodge all the others.
+  var spread = (Math.random() - 0.5) * 0.16
+  var gain = 0.94 + Math.random() * 0.12
+  var cs = Math.cos(spread), sn = Math.sin(spread)
+  b.vx = (b.ejectVx * cs - b.ejectVy * sn) * gain
+  b.vy = (b.ejectVx * sn + b.ejectVy * cs) * gain
   emit(world, "eject", b, { id: b.holdId })
 }
 
@@ -363,6 +373,11 @@ function checkSensors(world, b, h) {
     // it, so a ball rolling past on its way down is not stolen.
     if (s.requireUp !== undefined && b.vy > -s.requireUp) continue
     if (s.requireDown !== undefined && b.vy < s.requireDown) continue
+    // A shallow saucer only holds a ball that arrives slowly enough to drop
+    // into it; anything crossing at speed skips over the lip. That is what
+    // lets a saucer be drawn as big as the original's without it stealing
+    // every ball that flies past -- the catchment is wide, the gate is slow.
+    if (s.maxSpeed !== undefined && speed(b) > s.maxSpeed) continue
     b.inside[s.id] = true
     s.flash = 1
     var sp = speed(b)

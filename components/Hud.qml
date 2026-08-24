@@ -25,9 +25,9 @@ Item {
   property bool tilted: false
   property bool multiball: false
   property bool saveLit: false
-  property bool kickLit: false
+  property int hyper: 0
   property bool xballLit: false
-  property int engine: 0
+  property int fuel: 0
   property var goals: []
   property var lines: []
   property int lineCount: 0
@@ -56,9 +56,9 @@ Item {
     tilted = game.tilted
     multiball = game.multiballActive
     saveLit = game.ballSaveLeft > 0 && game.state === "play"
-    kickLit = game.kickbackLit === true
+    hyper = game.hyper || 0
     xballLit = game.xballLit === true
-    engine = game.engine || 0
+    fuel = game.fuel || 0
     goals = Game.missionLines(game)
     if (game.messages.length !== lineCount) {
       lineCount = game.messages.length
@@ -197,8 +197,8 @@ Item {
       }
     }
 
-    // ---- cabinet lamps, like the classic info bar: ball save, kickback,
-    // extra ball, and the three engine lights
+    // ---- cabinet lamps, like the classic info bar: ball save, the four
+    // hyperspace lamps, extra ball, and the three fuel lights
     Rectangle {
       width: parent.width
       height: hud.px(30)
@@ -214,7 +214,6 @@ Item {
         Repeater {
           model: [
             { label: "SAVE", on: hud.saveLit, c: Neon.gold },
-            { label: "KICK", on: hud.kickLit, c: Neon.amber },
             { label: "X-BALL", on: hud.xballLit, c: Neon.lime }
           ]
 
@@ -244,7 +243,30 @@ Item {
           spacing: hud.px(4)
           Text {
             textFormat: Text.PlainText
-            text: "ENGINE"
+            text: "HYPER"
+            color: Qt.alpha(Neon.steel, 0.8)
+            font.family: hud.fontFamily
+            font.pixelSize: hud.px(9)
+            anchors.verticalCenter: parent.verticalCenter
+          }
+          Repeater {
+            model: 4
+            Rectangle {
+              required property int index
+              width: hud.px(8); height: hud.px(8)
+              radius: width / 2
+              anchors.verticalCenter: parent.verticalCenter
+              color: index < hud.hyper ? Neon.ice : Qt.alpha(Neon.ice, 0.12)
+              Behavior on color { ColorAnimation { duration: 160 } }
+            }
+          }
+        }
+
+        Row {
+          spacing: hud.px(4)
+          Text {
+            textFormat: Text.PlainText
+            text: "FUEL"
             color: Qt.alpha(Neon.steel, 0.8)
             font.family: hud.fontFamily
             font.pixelSize: hud.px(9)
@@ -257,7 +279,7 @@ Item {
               width: hud.px(8); height: hud.px(8)
               radius: width / 2
               anchors.verticalCenter: parent.verticalCenter
-              color: index < hud.engine ? Neon.magenta : Qt.alpha(Neon.magenta, 0.12)
+              color: index < hud.fuel ? Neon.magenta : Qt.alpha(Neon.magenta, 0.12)
               Behavior on color { ColorAnimation { duration: 160 } }
             }
           }

@@ -1,2 +1,4 @@
 *.qmlc
 .qmlls.ini
+reference/
+tools/.webshot/

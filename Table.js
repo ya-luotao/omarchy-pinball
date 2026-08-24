@@ -1,30 +1,32 @@
 // Table.js — the playfield itself: every wall, rubber, target and ramp, in
-// table units (520 x 940, y down). Physics and renderer read the same list,
+// table units (560 x 800, y down). Physics and renderer read the same list,
 // so what you see is exactly what the ball hits.
 //
-// The layout follows the classic Space Cadet arrangement: a shooter lane down
-// the right with a one-way gate at the top, an orbit around the arch, a
-// bumper cluster in the upper middle, a drop-target bank on the left, two
-// ramps feeding back into play, a swallowing hole in the middle, and at the
-// bottom two slingshots, two inlanes, two outlanes and the drain between the
-// flippers.
+// The layout follows the original Space Cadet table, measured off a full-table
+// reference shot (reference/notes.md): hyperspace kickout top-left, four
+// rollover lanes under the arch, three attack bumpers, the black-hole kickout
+// below them, the wormhole ramp down the left side, three mission targets on
+// the left wall, the gravity well dead centre, fuel targets and a kicker on
+// the right, the launch ramp climbing the right wall, and the classic wide
+// flipper gap at the bottom.
 
-var W = 520
-var H = 940
+var W = 560
+var H = 800
 var BALL_R = 11
-var DRAIN_Y = 912
+var DRAIN_Y = 776
 
 var LEFT_X = 16           // inner face of the left wall
-var RIGHT_X = 504         // inner face of the right wall
-var LANE_X = 462          // shooter-lane divider
+var RIGHT_X = 544         // inner face of the right wall
+var LANE_X = 508          // shooter-lane divider
 // The playfield is what is left of the cabinet once the shooter lane has taken
 // its strip, and everything at the bottom is laid out symmetrically about its
 // centre. It has to be: an off-centre pair of flippers gives one outlane a
 // wider catchment than the other, and that side quietly eats most of the game.
 var PLAY_CX = (LEFT_X + LANE_X) / 2
-var ARCH_CY = 240
-var ARCH_RX = 244
-var ARCH_RY = 180
+var ARCH_CX = 280
+var ARCH_CY = 152
+var ARCH_RX = 264
+var ARCH_RY = 120
 
 function seg(x1, y1, x2, y2, opts) {
   var c = { type: "seg", x1: x1, y1: y1, x2: x2, y2: y2, w: 0, e: 0.42, f: 0.03, kind: "wall", flash: 0 }
@@ -75,6 +77,7 @@ function build() {
   var colliders = []
   var sensors = []
   var polys = []        // render-only polyline hints, {pts, kind}
+  var decals = []       // render-only decorations, {kind, ...}
 
   function add(c) { colliders.push(c); return c }
   function addPoly(pts, opts, kind) {
@@ -85,41 +88,182 @@ function build() {
   }
 
   // ---- outer shell ------------------------------------------------------
-  var arch = arcPoints(260, ARCH_CY, ARCH_RX, ARCH_RY, 180, 0, 40)
+  var arch = arcPoints(ARCH_CX, ARCH_CY, ARCH_RX, ARCH_RY, 180, 0, 40)
   addPoly(arch, { kind: "wall", e: 0.4, f: 0.02 }, "wall")
-  add(seg(LEFT_X, ARCH_CY, LEFT_X, 690, { kind: "wall", e: 0.4 }))
-  add(seg(RIGHT_X, ARCH_CY, RIGHT_X, 900, { kind: "wall", e: 0.4 }))
+  add(seg(LEFT_X, ARCH_CY, LEFT_X, 600, { kind: "wall", e: 0.4 }))
+  add(seg(RIGHT_X, ARCH_CY, RIGHT_X, 752, { kind: "wall", e: 0.4 }))
 
   // Orbit guide: the inner wall of the lane that runs around the arch. It
   // stops short on both ends so the orbit spills out on the left and takes
   // the shooter lane's feed on the right.
-  var orbit = arcPoints(260, ARCH_CY, 196, 140, 172, 14, 30)
+  var orbit = arcPoints(ARCH_CX, ARCH_CY, 212, 82, 166, 10, 30)
   addPoly(orbit, { kind: "guide", e: 0.45, f: 0.02 }, "guide")
 
   // ---- shooter lane -----------------------------------------------------
-  add(seg(LANE_X, 262, LANE_X, 898, { kind: "wall", w: 2, e: 0.35 }))
+  add(seg(LANE_X, 210, LANE_X, 745, { kind: "wall", w: 2, e: 0.35 }))
   // One-way gate at the mouth: a launched ball rides straight up through it,
   // and anything coming back down the arch lands on top and rolls off its low
-  // left end into the playfield. A flat gate would have made the corner above
-  // the lane a pocket with no exit -- the ball simply sat there being nudged
-  // for the rest of the game.
-  add(seg(LANE_X, 256, RIGHT_X, 230, {
+  // left end into the playfield.
+  add(seg(LANE_X, 204, RIGHT_X, 180, {
     kind: "gate", gate: true, gnx: -0.526, gny: -0.850, e: 0.15, f: 0.02
   }))
-  // ...and the return lane it rolls off into. The lane wall's top is tucked a
-  // few units under this junction: left proud of it, the ball balances on the
-  // cap of the wall and stops dead on the way past.
-  // It runs a long way in, on purpose. Ending it at the lane's edge dropped
-  // every ball that came round the orbit directly over the right outlane's
-  // mouth, which is why that one outlane was taking nine deaths in ten.
-  addPoly([[LANE_X, 256], [356, 292]], { kind: "guide", e: 0.4, f: 0.02 }, "guide")
-  var plungerShelf = add(seg(LANE_X + 3, 868, RIGHT_X, 868, { kind: "plunger", e: 0.12, f: 0.3 }))
+  // ...and the return lane it rolls off into, aimed at the top lanes.
+  addPoly([[LANE_X, 204], [380, 240]], { kind: "guide", e: 0.4, f: 0.02 }, "guide")
+  var plungerShelf = add(seg(LANE_X + 3, 720, RIGHT_X, 720, { kind: "plunger", e: 0.12, f: 0.3 }))
 
-  // ---- bottom, both sides ------------------------------------------------
-  // Built once and mirrored, so the two outlanes are the same shot. The
-  // inlane/outlane split sits where the ball actually arrives -- measured
-  // against real traffic, an outlane tucked against the cabinet wall never
-  // sees a single ball, because the target bank shadows that whole band.
+  // ---- hyperspace kickout (top left) -------------------------------------
+  // The corner saucer sits where the orbit's left spill lands after the wall
+  // bounce: a ball that rounds the arch and drops off the guide's end falls
+  // into it. It fires the ball down into the bumper cluster. Four lamps
+  // beside it track hyperspace progress.
+  var hyperspace = sensorCircle("hyperspace", 72, 190, 15, {
+    tag: "hyperspace",
+    hole: { id: "hyperspace", x: 72, y: 190, holdTime: 0.8, ejectVx: 880, ejectVy: -180 }
+  })
+  sensors.push(hyperspace)
+  decals.push({ kind: "hyperspace", x: 72, y: 190, r: 24 })
+
+  // ---- four rollover lanes in the orbit band ------------------------------
+  // The lane bank hangs between the arch and the orbit guide, in the ball's
+  // path. The dividers are render-only: collision stubs here were measured to
+  // park orbiting balls on their tips (unstick storm, no orbit traffic), so
+  // the posts are drawn and the sensors do the work -- an orbiting ball rides
+  // high and skips them, a stalled plunge drops through and collects.
+  var laneXs = [202, 230, 258, 286]
+  for (var d = 0; d <= 4; d++)
+    polys.push({ pts: [[188 + d * 28, 48], [188 + d * 28, 68]], kind: "guide" })
+  var lanes = [
+    sensorCircle("laneD", laneXs[0], 58, 10, { tag: "lane", letter: "D" }),
+    sensorCircle("laneA1", laneXs[1], 58, 10, { tag: "lane", letter: "A" }),
+    sensorCircle("laneT", laneXs[2], 58, 10, { tag: "lane", letter: "T" }),
+    sensorCircle("laneA2", laneXs[3], 58, 10, { tag: "lane", letter: "A" })
+  ]
+  for (var i = 0; i < lanes.length; i++) sensors.push(lanes[i])
+
+  // ---- attack bumpers -----------------------------------------------------
+  // Spaced so the ball just threads between them -- the original's triangle
+  // leaves exactly one ball width between each pair.
+  var bumpers = [
+    add(circle(215, 168, 25, { kind: "bumper", e: 0.9, pop: 1750, scatter: 260, tag: "bumper", id: "bump1" })),
+    add(circle(310, 160, 25, { kind: "bumper", e: 0.9, pop: 1750, scatter: 260, tag: "bumper", id: "bump2" })),
+    add(circle(262, 224, 25, { kind: "bumper", e: 0.9, pop: 1750, scatter: 260, tag: "bumper", id: "bump3" }))
+  ]
+
+  // ---- black hole kickout (below the bumpers) -----------------------------
+  // The kickout fires up-left over the left bumper, back into open play.
+  // Straight up was measured to be a loop: into the lower bumper, popped back
+  // down, into the hole again, forever.
+  var blackhole = sensorCircle("blackhole", 260, 285, 15, {
+    tag: "blackhole",
+    hole: { id: "blackhole", x: 260, y: 285, holdTime: 1.0, ejectVx: -1200, ejectVy: -1000 }
+  })
+  sensors.push(blackhole)
+  decals.push({ kind: "blackhole", x: 260, y: 285, r: 22 })
+
+  // ---- gravity well (dead centre) -----------------------------------------
+  // The big galaxy spiral is not just art: a slow ball that wanders in is
+  // caught and flung back out, same as the original's gravity well kickout.
+  // The well is drawn as wide as the original's galaxy (r 67) but was only
+  // catching within 15 of dead centre, so the middle of the table -- the very
+  // place every popped bumper ball falls through -- had nothing in it. Now the
+  // mouth is the size it looks, and a speed gate keeps it honest: a ball
+  // crossing fast skips the lip, a ball wandering down the centre is caught.
+  // It fires up and to the right, not straight up. Straight up from dead
+  // centre is a cannon aimed at the drain: the ball rose, fell down the same
+  // line it left on, and the well itself became the table's deadliest shot.
+  var gravitywell = sensorCircle("gravitywell", 241, 512, 40, {
+    tag: "gravitywell", maxSpeed: 1450,
+    hole: { id: "gravitywell", x: 241, y: 512, holdTime: 0.9, ejectVx: 200, ejectVy: -980 }
+  })
+  sensors.push(gravitywell)
+  decals.push({ kind: "gravitywell", x: 241, y: 512, r: 67 })
+
+  // ---- wormhole (left) ----------------------------------------------------
+  // The purple structure on the left. The portal only swallows when the
+  // wormhole is lit (a mission goal, multiball, or a while after a DATA set);
+  // dark, the ball rolls on down the side into the re-entry kicker, the way
+  // the original's ramp returns an unlit ball to play. Lit, it teleports the
+  // ball across the table. Each exit fires the ball into open play, not into
+  // a drain, and never onto another saucer's rim -- a wormhole->kicker->
+  // wormhole loop once kept a ball off the floor for good.
+  var wormholeL = sensorCircle("wormholeL", 64, 336, 14, {
+    tag: "wormhole", active: false,
+    hole: { id: "wormholeL", x: 64, y: 336, holdTime: 0.9, ejectX: 424, ejectY: 474, ejectVx: -220, ejectVy: 80 }
+  })
+  var wormholeR = sensorCircle("wormholeR", 472, 478, 13, {
+    tag: "wormhole", active: false,
+    hole: { id: "wormholeR", x: 472, y: 478, holdTime: 0.9, ejectX: 130, ejectY: 400, ejectVx: 140, ejectVy: 480 }
+  })
+  sensors.push(wormholeL)
+  sensors.push(wormholeR)
+  decals.push({ kind: "wormhole", x: 16, y: 264, w: 165, h: 165 })
+
+  // ---- the wormhole platform's edge ---------------------------------------
+  // The original's purple mass is a raised structure, and it fills the whole
+  // left-middle of the table. Ours was drawn and not built: a decal the ball
+  // flew straight through, leaving the biggest quarter of the playfield as
+  // open air. Plotted, the trajectories showed it -- long ballistic lines
+  // across an empty middle, ending in the drain.
+  //
+  // So the platform has an edge now. It keeps balls descending over the
+  // bumpers out on the right where the flippers can still reach them, and it
+  // catches what the mission targets throw back: those rebounds were 60%
+  // fatal because nothing stood between a target on the left wall and the
+  // middle drain. The edge stops at y 392 on purpose -- below it is the mouth
+  // a flipper shot comes in through, and a wall run all the way down would
+  // make the mission targets, and with them the whole mission chain,
+  // unreachable.
+  addPoly([[138, 250], [174, 268], [162, 392]], { kind: "wall", e: 0.42, f: 0.03 }, "wall")
+
+  // ---- mission targets (left wall standups) -------------------------------
+  // Three standups, one per mission level: hit one to select that mission,
+  // then shoot the launch ramp to accept it. They stand back up after every
+  // hit -- they are selectors, not a bank.
+  add(seg(26, 340, 26, 430, { kind: "wall", e: 0.35 }))
+  // Angled, the way they sit on the original's platform, and not by eye: three
+  // flat vertical faces here bounced the ball straight back the way it came,
+  // it crossed the channel, hit the platform edge, and came back -- a
+  // resonance that racked up 730 target hits in a hundred balls, eight a ball,
+  // spamming mission selection with a rattle. Tilted, the same rebound leaves
+  // up and to the right, into the playfield, and the ball moves on.
+  var targets = []
+  for (var t = 0; t < 3; t++) {
+    var y0 = 352 + t * 30
+    targets.push(add(seg(50, y0 + 16, 32, y0, {
+      kind: "mtarget", w: 4, e: 0.45, tag: "mtarget", id: "sel" + (t + 1)
+    })))
+  }
+
+  // ---- fuel targets and the right return rail ------------------------------
+  // The original carries its fuel targets inside a lane on the right, with a
+  // long rail below them that takes anything descending on that side down to
+  // the inlane. Ours were two bare left-facing walls standing in the open, in
+  // the middle of the descent corridor, and the measurement was brutal: 93% of
+  // their hits were falling balls, flung back across the centre at 1280 units
+  // a second, and 87% of those drained. Two standups were killing the table.
+  //
+  // So the targets are the head of the rail now, angled along it. A falling
+  // ball glances off down the right side and is handed to the inlane; a
+  // flipper shot rising from below-left still lands on their face and scores.
+  var nodes = [
+    add(seg(390, 342, 414, 372, { kind: "node", w: 4, e: 0.62, tag: "node", id: "node1" })),
+    add(seg(418, 377, 442, 407, { kind: "node", w: 4, e: 0.62, tag: "node", id: "node2" }))
+  ]
+  // The rail itself. It stops left of the divider's top (456, 596) on purpose:
+  // a rail that ends right of it hands every ball to the outlane instead.
+  addPoly([[442, 407], [462, 466], [440, 548]], { kind: "guide", e: 0.4, f: 0.03 }, "guide")
+
+  // ---- re-entry kicker (left) ----------------------------------------------
+  // The catch-and-fire saucer under the wormhole structure. Always live: a
+  // ball that drops in is thrown across into play.
+  var kickerL = sensorCircle("kickerL", 84, 452, 14, {
+    tag: "kicker",
+    hole: { id: "kickerL", x: 84, y: 452, holdTime: 0.6, ejectVx: 300, ejectVy: -1150 }
+  })
+  sensors.push(kickerL)
+
+  // ---- bottom, both sides -------------------------------------------------
+  // Built once and mirrored, so the two outlanes are the same shot.
   function bottom(sx) {
     function X(x) { return sx > 0 ? x : mir(x) }
     function poly(pts, opts, kind) {
@@ -127,165 +271,94 @@ function build() {
       for (var i = 0; i < pts.length; i++) out.push([X(pts[i][0]), pts[i][1]])
       return addPoly(out, opts, kind)
     }
-    // Cabinet wall down to the drain.
-    poly([[LEFT_X, 690], [44, 800], [66, 884]], { kind: "wall", e: 0.4 }, "wall")
-    // Kickback slide. The return lane runs the whole side of the table, so
-    // without something at the foot of it every orbit shot would post straight
-    // down the outlane and die. This catches the lane and throws the ball
-    // across into the inlane -- but it stops short of the divider, and the gap
-    // it leaves is the outlane mouth. A ball with speed still on it flies the
-    // gap; a ball that dribbled down drops through. That is the whole bargain
-    // of an outlane, and it is settled by how hard you hit the orbit.
-    poly([[LEFT_X, 650], [74, 674]], { kind: "guide", w: 2, e: 0.34, f: 0.06 }, "guide")
-    // Divider: outlane outside the tip, inlane inside it.
-    poly([[98, 698], [92, 884]], { kind: "guide", w: 3, e: 0.45 }, "guide")
-    poly([[98, 698], [131, 806]], { kind: "guide", w: 3, e: 0.45 }, "guide")
+    // Cabinet wall down toward the drain. It stops at y 700, short of the
+    // divider's foot: measured, a wall that runs the whole way pinches the
+    // outlane shut below the ball's width, and outlane balls wedge into a
+    // pocket at the pinch instead of draining.
+    poly([[LEFT_X, 600], [32, 672], [38, 700]], { kind: "wall", e: 0.4 }, "wall")
+    // Divider: outlane outside the tip, inlane inside it. It keeps a ball's
+    // width plus rubber from the wall all the way down. The inlane side runs
+    // down to the flipper's pivot and hands the ball onto the bat -- a lane
+    // that ends short of the flipper pours the ball into the drain instead.
+    // It must also clear the slingshot's leg: a guide that runs into the leg
+    // wedges the ball into a pocket it never leaves.
+    poly([[68, 596], [62, 748]], { kind: "guide", w: 3, e: 0.45 }, "guide")
+    poly([[68, 596], [96, 678], [116, 690]], { kind: "guide", w: 3, e: 0.45 }, "guide")
     // Slingshot: the hypotenuse is live rubber, the other two sides are plain
     // wall so a ball cannot creep in behind it.
-    var sling = add(seg(X(157), 712, X(225), 782, {
+    var sling = add(seg(X(110), 556, X(172), 622, {
       kind: "rubber", e: 0.9, pop: 1250, scatter: 200, tag: "sling",
       id: sx > 0 ? "slingL" : "slingR", w: 2,
       oneSided: true, snx: sx * 0.717, sny: -0.697
     }))
-    add(seg(X(157), 712, X(157), 790, { kind: "wall", e: 0.5 }))
-    add(seg(X(157), 790, X(225), 782, { kind: "wall", e: 0.5 }))
-    polys.push({ pts: [[X(157), 712], [X(225), 782], [X(157), 790]], kind: "rubber" })
+    add(seg(X(110), 556, X(110), 628, { kind: "wall", e: 0.5 }))
+    add(seg(X(110), 628, X(172), 622, { kind: "wall", e: 0.5 }))
+    polys.push({ pts: [[X(110), 556], [X(172), 622], [X(110), 628]], kind: "rubber" })
     return sling
   }
   var slingL = bottom(1)
   var slingR = bottom(-1)
 
-  // ---- bumper cluster ---------------------------------------------------
-  var bumpers = [
-    add(circle(186, 318, 27, { kind: "bumper", e: 0.9, pop: 1750, scatter: 260, tag: "bumper", id: "bump1" })),
-    add(circle(312, 300, 27, { kind: "bumper", e: 0.9, pop: 1750, scatter: 260, tag: "bumper", id: "bump2" })),
-    add(circle(250, 392, 27, { kind: "bumper", e: 0.9, pop: 1750, scatter: 260, tag: "bumper", id: "bump3" }))
-  ]
-
-  // ---- posts ------------------------------------------------------------
+  // ---- posts --------------------------------------------------------------
   var posts = [
-    add(circle(146, 232, 9, { kind: "post", e: 0.78 })),
-    add(circle(374, 224, 9, { kind: "post", e: 0.78 })),
-    add(circle(129, 655, 9, { kind: "post", e: 0.78 })),
-    add(circle(mir(129), 655, 9, { kind: "post", e: 0.78 }))
+    add(circle(150, 145, 8, { kind: "post", e: 0.78 })),
+    add(circle(352, 140, 8, { kind: "post", e: 0.78 }))
   ]
 
-  // ---- drop-target bank (the mission selector) --------------------------
-  add(seg(86, 440, 86, 556, { kind: "wall", e: 0.35 }))
-  var targets = []
-  for (var t = 0; t < 3; t++) {
-    var y0 = 452 + t * 48
-    targets.push(add(seg(112, y0, 112, y0 + 40, {
-      kind: "target", w: 4, e: 0.5, tag: "target", id: "sel" + (t + 1), down: false
-    })))
-  }
-
-  // ---- standup targets --------------------------------------------------
-  var nodes = [
-    add(seg(420, 378, 420, 414, { kind: "node", w: 4, e: 0.62, tag: "node", id: "node1" })),
-    add(seg(420, 424, 420, 460, { kind: "node", w: 4, e: 0.62, tag: "node", id: "node2" }))
-  ]
-
-  // ---- flippers ---------------------------------------------------------
+  // ---- flippers ------------------------------------------------------------
+  // The original's gap is wide -- about three and a half balls across, measured
+  // off the reference shot -- and the bats sit a touch high. The middle drain
+  // is supposed to be scary.
   var flippers = {
     left: {
-      id: "left", side: 1, px: 131, py: 828, len: 96, w: 7, r0: 6,
+      id: "left", side: 1, px: 134, py: 700, len: 96, w: 7, r0: 6,
       rest: 0.47, up: -0.55, omegaMax: 27, e: 0.42
     },
     right: {
-      id: "right", side: -1, px: mir(131), py: 828, len: 96, w: 7, r0: 6,
+      id: "right", side: -1, px: mir(134), py: 700, len: 96, w: 7, r0: 6,
       rest: Math.PI - 0.47, up: Math.PI + 0.55, omegaMax: 27, e: 0.42
     }
   }
 
-  // ---- ramps ------------------------------------------------------------
-  // Both climb, so a soft shot loses its speed and rolls back out — the
-  // rejection is part of the shot, not a bug.
-  var railLeft = {
-    id: "boost",
-    pts: [[110, 640], [74, 556], [58, 436], [70, 318], [116, 228], [196, 180], [286, 190], [330, 224]],
-    opts: { gravityScale: 0.8, friction: 0.09, minEntry: 1500, exitSpeed: 700, completeTag: "rampLeftDone" }
-  }
-  var railRight = {
-    id: "uplink",
-    pts: [[306, 626], [364, 540], [404, 440], [420, 330], [438, 266], [468, 242], [483, 258]],
-    opts: { gravityScale: 0.8, friction: 0.09, minEntry: 1500, exitSpeed: 260, completeTag: "rampRightDone" }
+  // ---- launch ramp ----------------------------------------------------------
+  // The one ramp of the original, and its entrance is the grey cylinder at
+  // mid-right: the ball is scooped in there and lifted onto the wire, which
+  // climbs the right wall, crosses over the arch and lets go at the top,
+  // dropping the ball onto the lane bank. A shot too soft to climb rolls back
+  // out — the rejection is part of the shot, not a bug.
+  var railLaunch = {
+    id: "launch",
+    pts: [[400, 290], [455, 300], [490, 340], [500, 280], [494, 200], [458, 130], [398, 98], [336, 86], [298, 84]],
+    opts: { gravityScale: 0.8, friction: 0.09, minEntry: 1000, exitSpeed: 240, completeTag: "rampRightDone" }
   }
 
-  // ---- sensors ----------------------------------------------------------
-  var spinner = sensorSeg("spinner", 18, 330, 84, 330, { w: 6, tag: "spinner" })
-  sensors.push(spinner)
-  sensors.push(sensorCircle("orbit", 50, 262, 24, { tag: "orbit" }))
-  sensors.push(sensorCircle("skill", 260, 86, 34, { tag: "skill" }))
+  // ---- sensors --------------------------------------------------------------
+  sensors.push(sensorCircle("orbit", 40, 160, 22, { tag: "orbit" }))
+  sensors.push(sensorCircle("skill", 280, 52, 14, { tag: "skill" }))
 
-  // A ramp entrance on a real machine is a flared funnel a good deal wider
-  // than the ball, and it accepts anything climbing into it. Held to a mouth
-  // barely wider than the ball and a steep entry angle, both ramps measured
-  // unhittable from either flipper -- which quietly made three of the nine
-  // missions impossible to finish.
-  var mouthL = sensorCircle("mouthL", 110, 640, 27, { tag: "rampLeft", requireUp: 170, railSpec: "boost" })
-  var mouthR = sensorCircle("mouthR", 306, 626, 28, { tag: "rampRight", requireUp: 170, railSpec: "uplink" })
-  sensors.push(mouthL)
+  // The launch-ramp hole: the cylinder scoops up anything climbing into it.
+  // Measured against a full sweep of flip timings: the left flipper's
+  // right-side corridor crosses (400,290) rising, so the mouth is wide there.
+  // A ball still has to be moving up to be scooped -- falling balls pass.
+  var mouthR = sensorCircle("mouthR", 404, 300, 22, { tag: "rampRight", requireUp: 150, railSpec: "launch" })
   sensors.push(mouthR)
 
-  var blackhole = sensorCircle("blackhole", 250, 500, 21, {
-    tag: "blackhole",
-    hole: { id: "blackhole", x: 250, y: 500, holdTime: 1.05, ejectVx: -220, ejectVy: -2550 }
-  })
-  // Rerouting the uplink ramp past the old spot walled this off completely:
-  // measured, it took one ball in fifty, which made SATELLITE RESCUE
-  // unfinishable. Here it takes about four balls in ten -- a shot you go for,
-  // not one you wait for.
-  // A wormhole does not spit the ball back where it came from: it teleports,
-  // same as the classic table. The ball vanishes into the swirl and reappears
-  // over the left flipper a heartbeat later, delivered for the catch. Straight
-  // down the middle was tried and threaded the gap between the slingshots --
-  // a teleport that drains you is a trap, not a feature.
-  var wormhole = sensorCircle("wormhole", 360, 420, 26, {
-    tag: "wormhole",
-    hole: { id: "wormhole", x: 360, y: 420, holdTime: 0.9, ejectX: 131, ejectY: 556, ejectVx: 60, ejectVy: 460 }
-  })
-  sensors.push(blackhole)
-  sensors.push(wormhole)
-
-  // D-A-T-A across the top of the playfield, under the orbit guide and above
-  // the bumpers, which is where the classic table puts its lane bank. They
-  // started life down in the in- and outlanes, and measured there the two
-  // outlane letters came up about a fifth of a ball each -- because an outlane
-  // rollover only pays as the ball dies. A full set landed in roughly one game
-  // in fourteen, which walled off SATELLITE RESCUE and the five missions
-  // behind it. Up here every shot into the middle rolls through one.
-  var lanes = [
-    sensorCircle("laneD", 168, 168, 21, { tag: "lane", letter: "D" }),
-    sensorCircle("laneA1", 205, 156, 21, { tag: "lane", letter: "A" }),
-    sensorCircle("laneT", mir(205), 156, 21, { tag: "lane", letter: "T" }),
-    sensorCircle("laneA2", mir(168), 168, 21, { tag: "lane", letter: "A" })
-  ]
-  // Left outlane kickback, same as the classic table: a catch-and-fire
-  // solenoid at the foot of the outlane. Lit at game start and relit by a
-  // D-A-T-A set; dark, the sensor is switched off and the outlane drains like
-  // any other. The ball reappears at the mouth of the return slide and rolls
-  // back into the inlane, because the outlane divider is far too tall for any
-  // honest throw to clear.
-  var kickback = sensorCircle("kickback", 79, 856, 20, {
-    tag: "kickback", requireDown: 60,
-    hole: { id: "kickback", x: 79, y: 856, holdTime: 0.35, ejectVx: 140, ejectVy: 40, ejectX: 58, ejectY: 606 }
-  })
-  sensors.push(kickback)
-  // Right outlane extra-ball light: pays a ball when lit, then goes dark. It
-  // is detection only -- the ball still drains, same as the classic table.
-  var xball = sensorCircle("xball", mir(79), 856, 20, { tag: "xball", requireDown: 60 })
-  sensors.push(xball)
-
-  // The in- and outlane rollovers stay where they are and simply pay.
+  // The in- and outlane rollovers sit in their channels and simply pay.
   var rollovers = [
-    sensorCircle("rollL2", 78, 806, 19, { tag: "rollover" }),
-    sensorCircle("rollL1", 146, 804, 19, { tag: "rollover" }),
-    sensorCircle("rollR1", mir(146), 804, 19, { tag: "rollover" }),
-    sensorCircle("rollR2", mir(78), 806, 19, { tag: "rollover" })
+    sensorCircle("rollL2", 48, 700, 12, { tag: "rollover" }),
+    sensorCircle("rollL1", 85, 690, 12, { tag: "rollover" }),
+    sensorCircle("rollR1", mir(85), 690, 12, { tag: "rollover" }),
+    sensorCircle("rollR2", mir(48), 700, 12, { tag: "rollover" })
   ]
   for (var rv = 0; rv < rollovers.length; rv++) sensors.push(rollovers[rv])
-  for (var i = 0; i < lanes.length; i++) sensors.push(lanes[i])
+
+  // Right outlane extra-ball light: pays a ball when lit, then goes dark. It
+  // is detection only -- the ball still drains, same as the classic table.
+  var xball = sensorCircle("xball", mir(48), 726, 14, { tag: "xball", requireDown: 60 })
+  sensors.push(xball)
+
+  // The purple starburst between the flippers, straight off the original art.
+  decals.push({ kind: "starburst", x: PLAY_CX, y: 760 })
 
   return {
     width: W, height: H, ballRadius: BALL_R, drainY: DRAIN_Y,
@@ -293,6 +366,7 @@ function build() {
     colliders: colliders,
     sensors: sensors,
     polys: polys,
+    decals: decals,
     bumpers: bumpers,
     posts: posts,
     targets: targets,
@@ -300,50 +374,43 @@ function build() {
     slings: [slingL, slingR],
     lanes: lanes,
     rollovers: rollovers,
-    holes: [blackhole, wormhole],
-    mouths: [mouthL, mouthR],
-    spinner: spinner,
-    kickback: kickback,
+    holes: [blackhole, wormholeL, wormholeR, hyperspace, gravitywell],
+    mouths: [mouthR],
+    kickers: [kickerL],
     xball: xball,
     flippers: flippers,
-    rails: [railLeft, railRight],
+    rails: [railLaunch],
     plungerShelf: plungerShelf,
-    plunger: { x: 483, y: 868, ballX: 483, ballY: 857, laneLeft: LANE_X + 3, laneRight: RIGHT_X },
+    plunger: { x: 526, y: 720, ballX: 526, ballY: 709, laneLeft: LANE_X + 3, laneRight: RIGHT_X },
     // Where the auto-plunger looks, and how hard it shoves.
-    autoPlunge: { x1: LANE_X + 8, y: 700, delay: 0.75, speed: 3500 },
+    autoPlunge: { x1: LANE_X + 8, y: 600, delay: 0.75, speed: 3500 },
     // Where a second and third ball appear when multiball starts.
-    // Both of these used to sit on top of furniture: one inside a bumper, and
-    // one just close enough to the black hole that a ball born there was
-    // swallowed on the frame it appeared. Measured clearance now exceeds a
-    // ball's diameter at both.
-    multiballSpawns: [[240, 240], [100, 360]],
+    multiballSpawns: [[150, 240], [330, 280]],
     // Anchors for the shot-guidance lights. Game.shotHints() lights a spot by
     // id and the overlay pulses a ring there, so a player mid-mission can read
     // the next shot off the playfield instead of off the HUD.
     hintSpots: [
-      { id: "blackhole", x: 250, y: 500, color: "lime" },
-      { id: "wormhole", x: 360, y: 420, color: "magenta" },
-      { id: "rampLeft", x: 110, y: 640, color: "magenta" },
-      { id: "rampRight", x: 306, y: 626, color: "magenta" },
-      { id: "orbit", x: 50, y: 262, color: "cyan" },
-      { id: "target", x: 112, y: 498, color: "amber" },
-      { id: "node", x: 420, y: 419, color: "lime" },
-      { id: "spinner", x: 51, y: 330, color: "ice" },
-      { id: "data", x: 250, y: 162, color: "lime" },
-      { id: "kickback", x: 79, y: 830, color: "amber" },
-      { id: "xball", x: mir(79), y: 830, color: "lime" }
+      { id: "blackhole", x: 260, y: 285, color: "lime" },
+      { id: "wormhole", x: 50, y: 330, color: "magenta" },
+      { id: "wormholeR", x: 472, y: 478, color: "magenta" },
+      { id: "rampRight", x: 404, y: 300, color: "magenta" },
+      { id: "orbit", x: 40, y: 160, color: "cyan" },
+      { id: "target", x: 40, y: 382, color: "amber" },
+      { id: "node", x: 412, y: 400, color: "lime" },
+      { id: "data", x: 244, y: 58, color: "lime" },
+      { id: "hyperspace", x: 72, y: 190, color: "ice" },
+      { id: "gravitywell", x: 241, y: 512, color: "violet" },
+      { id: "xball", x: mir(50), y: 716, color: "lime" }
     ],
     labels: [
-      { x: 60, y: 425, text: "FIREWALL", angle: -90, size: 15 },
-      { x: 250, y: 545, text: "BLACK HOLE", size: 13 },
-      { x: 360, y: 458, text: "WORMHOLE", size: 12 },
-      { x: 106, y: 676, text: "BOOST", size: 13 },
-      { x: 306, y: 664, text: "UPLINK", size: 13 },
-      { x: 50, y: 300, text: "SPIN", size: 12 },
-      { x: 260, y: 130, text: "ARCH", size: 13 },
-      { x: 424, y: 350, text: "NODE", size: 11 },
-      { x: 56, y: 760, text: "KICKBACK", angle: -90, size: 10 },
-      { x: mir(56), y: 760, text: "EXTRA BALL", angle: 90, size: 10 }
+      { x: 118, y: 210, text: "HYPERSPACE", size: 11 },
+      { x: 260, y: 324, text: "BLACK HOLE", size: 12 },
+      { x: 241, y: 596, text: "GRAVITY WELL", size: 11 },
+      { x: 100, y: 300, text: "WORMHOLE", angle: -90, size: 10 },
+      { x: 430, y: 330, text: "LAUNCH", size: 12 },
+      { x: 60, y: 460, text: "MISSION", angle: -90, size: 10 },
+      { x: 424, y: 350, text: "FUEL", size: 11 },
+      { x: mir(56), y: 700, text: "EXTRA BALL", angle: 90, size: 9 }
     ]
   }
 }

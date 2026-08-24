@@ -168,7 +168,6 @@ Item {
     case "bumper": file = "bell.oga"; break
     case "bumper2": file = "bell.oga"; break
     case "bumper3": file = "bell.oga"; break
-    case "kickback": file = "power-plug.oga"; break
     case "drain": file = "trash-empty.oga"; break
     case "arm": file = "bell.oga"; break
     case "complete": file = "complete.oga"; break
@@ -207,7 +206,7 @@ Item {
       tableView.burst(ev.x, ev.y, Neon.magenta, 5, 480)
       kick((Math.random() - 0.5) * 2, 1)
       break
-    case "target":
+    case "mtarget":
       tableView.burst(ev.x, ev.y, Neon.amber, 9, 420)
       break
     case "node":
@@ -226,7 +225,6 @@ Item {
       kick(0, 6)
       sfx("eject")
       break
-    case "rampLeftDone":
     case "rampRightDone":
       tableView.burst(ev.x, ev.y, Neon.magenta, 12, 560)
       break
@@ -241,9 +239,16 @@ Item {
     case "clack":
       tableView.burst(ev.x, ev.y, Neon.ice, 5, 340)
       break
-    case "kickback":
-      tableView.burst(ev.x, ev.y, Neon.amber, 18, 800)
+    case "hyperspace":
+      tableView.burst(ev.x, ev.y, Neon.ice, 18, 800)
       kick(3, -5)
+      break
+    case "gravitywell":
+      tableView.burst(ev.x, ev.y, Neon.violet, 16, 700)
+      kick(2, -4)
+      break
+    case "kicker":
+      tableView.burst(ev.x, ev.y, Neon.steel, 12, 600)
       break
     case "xball":
       tableView.burst(ev.x, ev.y, Neon.lime, 18, 700)
@@ -260,20 +265,8 @@ Item {
       case "multiball":
         startMultiball(r.count)
         break
-      case "targetDown":
-        root.table.targets[r.index].active = false
-        break
-      case "targetReset":
-        for (var i = 0; i < root.table.targets.length; i++) root.table.targets[i].active = true
-        break
       case "sfx":
         sfx(r.name)
-        break
-      case "kickbackOn":
-        root.table.kickback.active = true
-        break
-      case "kickbackOff":
-        root.table.kickback.active = false
         break
       case "xballOn":
         root.table.xball.active = true
@@ -281,7 +274,20 @@ Item {
       case "xballOff":
         root.table.xball.active = false
         break
+      case "wormholeOn":
+        setWormholes(true)
+        break
+      case "wormholeOff":
+        setWormholes(false)
+        break
       }
+    }
+  }
+
+  function setWormholes(on) {
+    var list = root.table ? root.table.sensors : []
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].tag === "wormhole") list[i].active = on
     }
   }
 

@@ -37,7 +37,7 @@ function drive(W, T, t, rnd) {
       // save there is: the one sitting on the flipper, rolling toward the tip.
       const inSwing = sx => sx > 0 ? (b.x > f.px - 26 && b.x < tipX + 26)
                                    : (b.x < f.px + 26 && b.x > tipX - 26)
-      if (inSwing(f.side) && b.y > 788 && b.y < 884) seen = true
+      if (inSwing(f.side) && b.y > 660 && b.y < 762) seen = true
     }
     if (!seen) { react[i] = 0; miss[i] = false; f.pressed = false; continue }
     if (!react[i]) {
@@ -54,7 +54,7 @@ function rnd() { rand = (rand * 1103515245 + 12345) & 0x7fffffff; return rand / 
 const scores = [], ranks = [], ballTimes = [], missions = []
 let errors = 0, stalls = 0
 const drains = []
-const funnel = { bank: 0, armed: 0, launched: 0, done: 0 }
+const funnel = { armed: 0, launched: 0, done: 0 }
 const ramps = { left: 0, right: 0 }
 
 for (let g = 0; g < GAMES; g++) {
@@ -72,7 +72,7 @@ for (let g = 0; g < GAMES; g++) {
       Game.launched(game, rnd())
 
       let t = 0, lp = rnd() * 3, rp = rnd() * 3
-      let armedSeen = false, liveSeen = false, idxSeen = game.missionIndex, bankSeen = game.bankCycles
+      let armedSeen = false, liveSeen = false, idxSeen = game.missionIndex
       while (Physics.activeBalls(W) > 0 && t < CAP) {
         t += 1 / 60
         if (FLAIL) {
@@ -82,13 +82,10 @@ for (let g = 0; g < GAMES; g++) {
         Physics.stepWorld(W, 1 / 60)
         for (const ev of W.events) {
           if (ev.tag === "drain") drains.push(ev.x)
-          if (ev.tag === "rampLeftDone") ramps.left++
           if (ev.tag === "rampRightDone") ramps.right++
           Game.handleEvent(game, ev)
           for (const r of game.requests.splice(0)) {
-            if (r.type === "targetDown") T.targets[r.index].active = false
-            else if (r.type === "targetReset") for (const tg of T.targets) tg.active = true
-            else if (r.type === "multiball") {
+            if (r.type === "multiball") {
               for (let m = 0; m < Math.min(2, r.count - 1) && W.balls.length < 3; m++) {
                 const spot = T.multiballSpawns[m % T.multiballSpawns.length]
                 const nb = Physics.makeBall(spot[0], spot[1], T.ballRadius)
@@ -97,6 +94,8 @@ for (let g = 0; g < GAMES; g++) {
               }
               game.multiballActive = true
             }
+            else if (r.type === "wormholeOn") for (const s of T.sensors) if (s.tag === "wormhole") s.active = true
+            else if (r.type === "wormholeOff") for (const s of T.sensors) if (s.tag === "wormhole") s.active = false
           }
         }
         W.events.length = 0
@@ -104,7 +103,6 @@ for (let g = 0; g < GAMES; g++) {
         if (game.missionArmed && !armedSeen) { funnel.armed++; armedSeen = true }
         if (game.missionActive && !liveSeen) { funnel.launched++; liveSeen = true }
         if (game.missionIndex > idxSeen) { funnel.done++; idxSeen = game.missionIndex }
-        if (game.bankCycles > bankSeen) { funnel.bank += game.bankCycles - bankSeen; bankSeen = game.bankCycles }
       }
       if (t >= CAP) stalls++
       ballTimes.push(t)
@@ -125,12 +123,12 @@ console.log(`ball life   median=${med(ballTimes).toFixed(1)}s  mean=${avg(ballTi
 console.log(`score       median=${med(scores).toLocaleString()}  mean=${Math.round(avg(scores)).toLocaleString()}  max=${Math.max(...scores).toLocaleString()}`)
 console.log(`rank index  median=${med(ranks)}  max=${Math.max(...ranks)}   (0=CADET .. 8=FLEET ADMIRAL)`)
 console.log(`missions    median=${med(missions)}  max=${Math.max(...missions)}  of ${9}`)
-console.log(`匝道: BOOST ${(ramps.left / ballTimes.length).toFixed(2)}/球  UPLINK ${(ramps.right / ballTimes.length).toFixed(2)}/球`)
-console.log(`任务链: 靶组打光 ${funnel.bank}  任务待命 ${funnel.armed}  任务开启 ${funnel.launched}  任务完成 ${funnel.done}   (${GAMES} 局)`)
+console.log(`匝道: LAUNCH ${(ramps.right / ballTimes.length).toFixed(2)}/球`)
+console.log(`任务链: 任务选中 ${funnel.armed}  任务开启 ${funnel.launched}  任务完成 ${funnel.done}   (${GAMES} 局)`)
 // Left outlane, between the flippers, right outlane: a table that kills
 // mostly down the outlanes is unfair, one that never does is not a table.
 const buckets = { "左外道": 0, "中间排水": 0, "右外道": 0 }
-for (const x of drains) buckets[x < 190 ? "左外道" : (x > 330 ? "右外道" : "中间排水")]++
+for (const x of drains) buckets[x < 68 ? "左外道" : (x > 456 ? "右外道" : "中间排水")]++
 console.log("排水位置: " + Object.entries(buckets).map(([k, v]) =>
   `${k} ${v} (${Math.round(100 * v / drains.length)}%)`).join("  "))
 const short = ballTimes.filter(t => t < 5).length
