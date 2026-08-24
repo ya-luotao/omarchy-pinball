@@ -56,14 +56,16 @@ Item {
       var seed = 7
       function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
 
-      // Crackle: short branching veins wandering across the whole bed.
+      // Crackle: short branching veins wandering across the whole bed. The
+      // original's marble reads loud and clear -- the veins are the texture
+      // of the table, not a whisper on it.
       ctx.lineCap = "round"
-      for (var vn = 0; vn < 90; vn++) {
+      for (var vn = 0; vn < 120; vn++) {
         var vx = rnd() * T.width
         var vy = rnd() * T.height
         var va = rnd() * Math.PI * 2
-        ctx.strokeStyle = Neon.rgba(Neon.vein, 0.10 + rnd() * 0.16)
-        ctx.lineWidth = 0.8 + rnd() * 1.2
+        ctx.strokeStyle = Neon.rgba(Neon.vein, 0.14 + rnd() * 0.22)
+        ctx.lineWidth = 0.9 + rnd() * 1.1
         ctx.beginPath()
         ctx.moveTo(vx, vy)
         var segs = 2 + Math.floor(rnd() * 4)
@@ -108,6 +110,14 @@ Item {
       ctx.fillStyle = halo
       ctx.fillRect(0, 0, T.width, T.height)
 
+      // The bottom of the original's table shades from blue into lavender --
+      // the whole flipper basin sits on purple, not on the blue marble above.
+      var dusk = ctx.createLinearGradient(0, T.height * 0.52, 0, T.height)
+      dusk.addColorStop(0, "rgba(96,66,150,0)")
+      dusk.addColorStop(1, "rgba(110,78,168,0.34)")
+      ctx.fillStyle = dusk
+      ctx.fillRect(0, T.height * 0.52, T.width, T.height * 0.48)
+
       // ---- decorations from the original's art: wormhole structure, gravity
       // well spiral, hyperspace ring, the starburst behind the flippers
       for (var dc = 0; dc < (T.decals ? T.decals.length : 0); dc++) paintDecal(ctx, T.decals[dc])
@@ -121,34 +131,52 @@ Item {
       for (var pg = 0; pg < (T.polys ? T.polys.length : 0); pg++) {
         var PG = T.polys[pg]
         if (PG.kind !== "rubber") continue
+        // The side face first: the triangle dropped down-right in near-black,
+        // so the slingshot stands off the floor like a wedge.
+        ctx.beginPath()
+        ctx.moveTo(PG.pts[0][0] + 2.5, PG.pts[0][1] + 4)
+        for (var pj = 1; pj < PG.pts.length; pj++) ctx.lineTo(PG.pts[pj][0] + 2.5, PG.pts[pj][1] + 4)
+        ctx.closePath()
+        ctx.fillStyle = "rgba(2,4,12,0.8)"
+        ctx.fill()
         ctx.beginPath()
         ctx.moveTo(PG.pts[0][0], PG.pts[0][1])
-        for (var pj = 1; pj < PG.pts.length; pj++) ctx.lineTo(PG.pts[pj][0], PG.pts[pj][1])
+        for (pj = 1; pj < PG.pts.length; pj++) ctx.lineTo(PG.pts[pj][0], PG.pts[pj][1])
         ctx.closePath()
-        ctx.fillStyle = "#101a44"
+        ctx.fillStyle = "#16225a"
         ctx.fill()
         ctx.strokeStyle = Neon.rgba(Neon.trimRed, 0.95)
-        ctx.lineWidth = 2.6
+        ctx.lineWidth = 3.0
         ctx.stroke()
-        // The bolt: a jagged walk from the top vertex to the middle of the
-        // base, drawn twice -- a wide dim pass under a thin bright one.
-        var cx = 0, cy = 0
-        for (pj = 0; pj < PG.pts.length; pj++) { cx += PG.pts[pj][0]; cy += PG.pts[pj][1] }
-        cx /= PG.pts.length; cy /= PG.pts.length
-        var tx = PG.pts[0][0] + (cx - PG.pts[0][0]) * 0.35
-        var ty = PG.pts[0][1] + (cy - PG.pts[0][1]) * 0.35
-        var bxp = PG.pts[1][0] + (cx - PG.pts[1][0]) * 0.25
-        var byp = PG.pts[1][1] + (cy - PG.pts[1][1]) * 0.25
-        for (var bp = 0; bp < 2; bp++) {
-          ctx.strokeStyle = Neon.rgba(Neon.ice, bp === 0 ? 0.22 : 0.7)
-          ctx.lineWidth = bp === 0 ? 3.4 : 1.2
+        // The bolt: a jagged walk from the topmost vertex to the middle of
+        // the opposite side, filling the face the way the original's
+        // crackling arc does -- a wide dim corona under a hot core. Anchored
+        // by geometry rather than vertex order, so the mirrored triangle
+        // gets the same bolt.
+        var vi = 0
+        for (pj = 1; pj < PG.pts.length; pj++) if (PG.pts[pj][1] < PG.pts[vi][1]) vi = pj
+        var ox = 0, oy = 0, on = 0
+        for (pj = 0; pj < PG.pts.length; pj++) {
+          if (pj === vi) continue
+          ox += PG.pts[pj][0]; oy += PG.pts[pj][1]; on++
+        }
+        ox /= on; oy /= on
+        var tx = PG.pts[vi][0] + (ox - PG.pts[vi][0]) * 0.3
+        var ty = PG.pts[vi][1] + (oy - PG.pts[vi][1]) * 0.3
+        var bxp = PG.pts[vi][0] + (ox - PG.pts[vi][0]) * 0.72
+        var byp = PG.pts[vi][1] + (oy - PG.pts[vi][1]) * 0.72
+        for (var bp = 0; bp < 3; bp++) {
+          ctx.strokeStyle = bp === 0 ? Neon.rgba("#58a4dc", 0.3)
+                          : bp === 1 ? Neon.rgba(Neon.ice, 0.45)
+                          : Neon.rgba("#eaf6ff", 0.95)
+          ctx.lineWidth = bp === 0 ? 8 : bp === 1 ? 4.6 : 1.8
           ctx.beginPath()
           ctx.moveTo(tx, ty)
           var jag = 5
           for (var bj = 1; bj <= jag; bj++) {
             var f = bj / jag
-            var jx = tx + (bxp - tx) * f + (bj % 2 ? 4.5 : -4.5) * (bj < jag ? 1 : 0)
-            var jy = ty + (byp - ty) * f + (bj % 2 ? -2 : 2)
+            var jx = tx + (bxp - tx) * f + (bj % 2 ? 7 : -7) * (bj < jag ? 1 : 0)
+            var jy = ty + (byp - ty) * f + (bj % 2 ? -3 : 3)
             ctx.lineTo(jx, jy)
           }
           ctx.stroke()
@@ -167,7 +195,10 @@ Item {
       for (i = 0; i < cols.length; i++) {
         var p = cols[i]
         if (p.type !== "circle" || p.kind !== "post") continue
-        // A metal post: dark body, bright rim, no halo.
+        // A metal post: shadow on the floor, dark body, bright rim.
+        ctx.beginPath(); ctx.arc(p.x + 1.5, p.y + 2.5, p.r + 1.5, 0, Math.PI * 2)
+        ctx.fillStyle = "rgba(0,0,0,0.35)"
+        ctx.fill()
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 1.5, 0, Math.PI * 2)
         ctx.fillStyle = Neon.rgba(Neon.metalDark, 0.9)
         ctx.fill()
@@ -186,13 +217,28 @@ Item {
       // bare floor where the ball actually rolls.
       for (var rv = 0; rv < T.rollovers.length; rv++) paintLane(ctx, T.rollovers[rv])
 
-      // ---- the shooter lane gets its own ladder so the eye reads it as a
-      // lane; tan, like the original's brown launch channel
-      ctx.strokeStyle = Neon.rgba("#967452", 0.3)
+      // ---- the shooter lane is a solid wooden channel on the original:
+      // warm brown boards with a soft sheen, not bare playfield with a ladder
+      // drawn on it
+      var chan = ctx.createLinearGradient(T.laneX, 0, T.rightX, 0)
+      chan.addColorStop(0, "#3c2a1a")
+      chan.addColorStop(0.45, "#5a4026")
+      chan.addColorStop(1, "#322216")
+      ctx.fillStyle = chan
+      ctx.fillRect(T.laneX + 2, 212, T.rightX - T.laneX - 4, 506)
+      // Board seams across the channel.
+      ctx.strokeStyle = "rgba(16,8,2,0.5)"
       ctx.lineWidth = 1
-      for (var ly = 250; ly < 700; ly += 26) {
-        ctx.beginPath(); ctx.moveTo(T.laneX + 6, ly); ctx.lineTo(T.rightX - 4, ly); ctx.stroke()
+      for (var ly = 240; ly < 712; ly += 30) {
+        ctx.beginPath(); ctx.moveTo(T.laneX + 3, ly); ctx.lineTo(T.rightX - 3, ly); ctx.stroke()
       }
+      // The sheen down the middle of the wood.
+      var sheen = ctx.createLinearGradient(T.laneX, 0, T.rightX, 0)
+      sheen.addColorStop(0, "rgba(255,220,170,0)")
+      sheen.addColorStop(0.5, "rgba(255,220,170,0.10)")
+      sheen.addColorStop(1, "rgba(255,220,170,0)")
+      ctx.fillStyle = sheen
+      ctx.fillRect(T.laneX + 2, 212, T.rightX - T.laneX - 4, 506)
 
       // ---- ramp mouths: a funnel of chevrons pointing up the ramp
       for (var m = 0; m < T.mouths.length; m++) paintMouth(ctx, T.mouths[m])
@@ -207,7 +253,9 @@ Item {
     }
 
     function paintWall(ctx, c) {
-      var thick = (c.w || 0) * 2 + 5
+      // A rail reads as sculpted furniture only once it has some meat on it;
+      // hairline guides are what made the bottom of the table look like wire.
+      var thick = (c.w || 0) * 2 + 8
       var gate = c.kind === "gate"
       ctx.lineCap = "round"
       if (gate) {
@@ -219,15 +267,25 @@ Item {
         ctx.setLineDash([])
         return
       }
-      // Painted metal, not a light tube: a solid dark navy body with a pale
-      // top edge where the light catches it, and the red trim stripe the
-      // lower half of the original's table wears on every guide.
-      var lowTable = (c.y1 + c.y2) / 2 > 480
-      ctx.strokeStyle = Neon.rgba(Neon.wallBody, 0.96)
+      // Painted metal standing off the playfield: first the side face -- the
+      // same rail dropped down-right in near-black, so every guide reads as
+      // a solid block lit from the top-left -- then the body, the red trim
+      // stripe the original wears on nearly every guide, and a pale edge
+      // down the middle where the light catches the top of the rail. Below
+      // the slingshots the original's guides are sculpted lavender claws, so
+      // the body shades purple down there.
+      var claw = (c.y1 + c.y2) / 2 > 560
+      ctx.strokeStyle = "rgba(2,4,12,0.8)"
+      ctx.lineWidth = thick + 4
+      ctx.beginPath(); ctx.moveTo(c.x1 + 2.5, c.y1 + 4); ctx.lineTo(c.x2 + 2.5, c.y2 + 4); ctx.stroke()
+      ctx.strokeStyle = Neon.rgba(claw ? "#46347e" : Neon.wallBody, 0.96)
       ctx.lineWidth = thick + 4
       ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.x2, c.y2); ctx.stroke()
-      ctx.strokeStyle = Neon.rgba(lowTable ? Neon.trimRed : Neon.wallHi, lowTable ? 0.85 : 0.7)
-      ctx.lineWidth = Math.max(1.4, thick * 0.28)
+      ctx.strokeStyle = Neon.rgba(Neon.trimRed, 0.85)
+      ctx.lineWidth = Math.max(2.2, thick * 0.52)
+      ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.x2, c.y2); ctx.stroke()
+      ctx.strokeStyle = Neon.rgba(claw ? "#b9a8ec" : Neon.wallHi, 0.75)
+      ctx.lineWidth = Math.max(1.2, thick * 0.18)
       ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.x2, c.y2); ctx.stroke()
     }
 
@@ -244,39 +302,40 @@ Item {
       ctx.stroke()
 
       // The original's ramps are plain steel wire: two bright rails with
-      // rungs between them, no glow.
-      ctx.strokeStyle = Neon.rgba(Neon.metalDark, 0.85)
-      ctx.lineWidth = 24
+      // sparse rungs between them, no glow -- mostly empty air between the
+      // wires, so the playfield shows through.
+      ctx.strokeStyle = Neon.rgba(Neon.metalDark, 0.5)
+      ctx.lineWidth = 18
       ctx.beginPath()
       ctx.moveTo(pts[0][0], pts[0][1])
       for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1])
       ctx.stroke()
 
       // Rungs between the two rails.
-      ctx.strokeStyle = Neon.rgba(Neon.metal, 0.75)
-      ctx.lineWidth = 1.4
+      ctx.strokeStyle = Neon.rgba(Neon.metal, 0.6)
+      ctx.lineWidth = 1.3
       for (i = 0; i + 1 < pts.length; i++) {
         var dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1]
         var len = Math.sqrt(dx * dx + dy * dy)
         var nx = -dy / len, ny = dx / len
-        var steps = Math.max(1, Math.round(len / 18))
+        var steps = Math.max(1, Math.round(len / 30))
         for (var s = 0; s <= steps; s++) {
           var px = pts[i][0] + dx * (s / steps), py = pts[i][1] + dy * (s / steps)
           ctx.beginPath()
-          ctx.moveTo(px - nx * 11, py - ny * 11)
-          ctx.lineTo(px + nx * 11, py + ny * 11)
+          ctx.moveTo(px - nx * 9, py - ny * 9)
+          ctx.lineTo(px + nx * 9, py + ny * 9)
           ctx.stroke()
         }
       }
 
-      ctx.strokeStyle = Neon.rgba("#e8eef6", 0.95)
-      ctx.lineWidth = 2.4
+      ctx.strokeStyle = Neon.rgba("#eef4fa", 0.95)
+      ctx.lineWidth = 2.2
       for (var side = -1; side <= 1; side += 2) {
         ctx.beginPath()
         for (i = 0; i + 1 < pts.length; i++) {
           var ex = pts[i + 1][0] - pts[i][0], ey = pts[i + 1][1] - pts[i][1]
           var el = Math.sqrt(ex * ex + ey * ey)
-          var ox = -ey / el * 11 * side, oy = ex / el * 11 * side
+          var ox = -ey / el * 9 * side, oy = ex / el * 9 * side
           if (i === 0) ctx.moveTo(pts[i][0] + ox, pts[i][1] + oy)
           ctx.lineTo(pts[i + 1][0] + ox, pts[i + 1][1] + oy)
         }
@@ -285,8 +344,9 @@ Item {
     }
 
     function paintLane(ctx, lane) {
-      ctx.strokeStyle = Neon.rgba(Neon.steelBlue, 0.4)
-      ctx.lineWidth = 1.6
+      // The original marks its lanes with small yellow arrows.
+      ctx.strokeStyle = Neon.rgba(Neon.gold, 0.55)
+      ctx.lineWidth = 1.8
       for (var i = 0; i < 2; i++) {
         var y = lane.y - 12 + i * 12
         ctx.beginPath()
@@ -323,6 +383,13 @@ Item {
         ctx.moveTo(d.pts[0][0], d.pts[0][1])
         for (var wi = 1; wi < d.pts.length; wi++) ctx.lineTo(d.pts[wi][0], d.pts[wi][1])
         ctx.closePath()
+        // The mass is raised: same outline dropped down-right as its shadow
+        // and footing before the lit body goes on.
+        ctx.save()
+        ctx.translate(3, 5)
+        ctx.fillStyle = "rgba(2,4,12,0.7)"
+        ctx.fill()
+        ctx.restore()
         var wg = ctx.createLinearGradient(d.pts[0][0], d.pts[0][1], 174, 440)
         wg.addColorStop(0, "#8a76d8")
         wg.addColorStop(0.5, "#6a54b8")
@@ -332,6 +399,29 @@ Item {
         ctx.strokeStyle = Neon.rgba("#b9a8ec", 0.9)
         ctx.lineWidth = 2.2
         ctx.stroke()
+        // The mass is corrugated on the original: ribbed shading running down
+        // the slope, every ridge catching the light in turn.
+        ctx.save()
+        ctx.clip()
+        ctx.strokeStyle = "rgba(28,18,58,0.4)"
+        ctx.lineWidth = 3.2
+        for (var rib = 0; rib < 22; rib++) {
+          var rx0 = d.pts[0][0] - 80 + rib * 13
+          ctx.beginPath()
+          ctx.moveTo(rx0, d.pts[0][1] - 50)
+          ctx.lineTo(rx0 + 130, d.pts[0][1] + 420)
+          ctx.stroke()
+        }
+        ctx.strokeStyle = "rgba(200,180,250,0.28)"
+        ctx.lineWidth = 1.4
+        for (var rib2 = 0; rib2 < 22; rib2++) {
+          var rx1 = d.pts[0][0] - 76 + rib2 * 13
+          ctx.beginPath()
+          ctx.moveTo(rx1, d.pts[0][1] - 50)
+          ctx.lineTo(rx1 + 130, d.pts[0][1] + 420)
+          ctx.stroke()
+        }
+        ctx.restore()
         // The pink ramp sweeping down the mass into the portal.
         ctx.strokeStyle = Neon.rgba("#d88ac8", 0.9)
         ctx.lineWidth = 12
@@ -354,15 +444,21 @@ Item {
         // a solid cracked teal disc inside two rings of lamps -- pale outside,
         // warm inside -- around one red eye.
         ctx.save()
+        // A soft teal glow spilling past the lamp rings.
+        var glow = ctx.createRadialGradient(d.x, d.y, d.r * 0.5, d.x, d.y, d.r * 1.12)
+        glow.addColorStop(0, "rgba(70,180,200,0.22)")
+        glow.addColorStop(1, "rgba(70,180,200,0)")
+        ctx.fillStyle = glow
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 1.12, 0, Math.PI * 2); ctx.fill()
         var gwg = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.r * 0.76)
-        gwg.addColorStop(0, "#2e7a8e")
-        gwg.addColorStop(0.7, "#1a4e66")
-        gwg.addColorStop(1, "#0e2c42")
+        gwg.addColorStop(0, "#46b4c8")
+        gwg.addColorStop(0.7, "#226a80")
+        gwg.addColorStop(1, "#123850")
         ctx.fillStyle = gwg
         ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 0.76, 0, Math.PI * 2); ctx.fill()
         // Cracks across the disc, the way the original's ice is veined.
-        ctx.strokeStyle = Neon.rgba("#a8dcf0", 0.4)
-        ctx.lineWidth = 1.1
+        ctx.strokeStyle = Neon.rgba("#b8e8f8", 0.55)
+        ctx.lineWidth = 1.3
         for (var cr = 0; cr < 7; cr++) {
           var ca = cr / 7 * Math.PI * 2 + 0.4
           ctx.beginPath()
@@ -373,13 +469,13 @@ Item {
         // Both rings are dense, alternating pale blue and deep navy lamps.
         for (var dot = 0; dot < 24; dot++) {
           var a = dot / 24 * Math.PI * 2
-          ctx.fillStyle = dot % 2 ? "#cfe4f4" : "#24407c"
-          ctx.beginPath(); ctx.arc(d.x + Math.cos(a) * d.r * 0.9, d.y + Math.sin(a) * d.r * 0.9, 4.0, 0, Math.PI * 2); ctx.fill()
+          ctx.fillStyle = dot % 2 ? "#e4f2fc" : "#2a4a92"
+          ctx.beginPath(); ctx.arc(d.x + Math.cos(a) * d.r * 0.9, d.y + Math.sin(a) * d.r * 0.9, 5.0, 0, Math.PI * 2); ctx.fill()
         }
         for (var dt2 = 0; dt2 < 13; dt2++) {
           var a2 = dt2 / 13 * Math.PI * 2 + 0.35
-          ctx.fillStyle = dt2 % 2 ? "#e8a832" : "#c85a20"
-          ctx.beginPath(); ctx.arc(d.x + Math.cos(a2) * d.r * 0.62, d.y + Math.sin(a2) * d.r * 0.62, 4.2, 0, Math.PI * 2); ctx.fill()
+          ctx.fillStyle = dt2 % 2 ? "#f4bc40" : "#d86824"
+          ctx.beginPath(); ctx.arc(d.x + Math.cos(a2) * d.r * 0.62, d.y + Math.sin(a2) * d.r * 0.62, 5.2, 0, Math.PI * 2); ctx.fill()
         }
         ctx.fillStyle = "#0a1630"
         ctx.beginPath(); ctx.arc(d.x, d.y, 9, 0, Math.PI * 2); ctx.fill()
@@ -387,11 +483,21 @@ Item {
         ctx.beginPath(); ctx.arc(d.x, d.y, 4.6, 0, Math.PI * 2); ctx.fill()
         ctx.restore()
       } else if (d.kind === "hyperspace") {
-        // Corner saucer trim plus the four progress lamps beside it.
+        // The hyperspace chamber is a kickout wearing a red-and-white striped
+        // collar -- one of the original's most recognisable pieces of
+        // hardware. Corner saucer trim plus the four progress lamps beside it.
         ctx.save()
-        ctx.strokeStyle = Neon.rgba(Neon.ice, 0.5)
-        ctx.lineWidth = 2
-        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.stroke()
+        for (var st2 = 0; st2 < 12; st2++) {
+          var sa = st2 / 12 * Math.PI * 2
+          ctx.strokeStyle = st2 % 2 ? Neon.rgba("#d8dce8", 0.9) : Neon.rgba(Neon.deepRed, 0.9)
+          ctx.lineWidth = 4.2
+          ctx.beginPath()
+          ctx.arc(d.x, d.y, d.r + 2, sa, sa + Math.PI / 6)
+          ctx.stroke()
+        }
+        ctx.strokeStyle = Neon.rgba(Neon.ice, 0.6)
+        ctx.lineWidth = 1.4
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r + 4.4, 0, Math.PI * 2); ctx.stroke()
         for (var i = 0; i < 4; i++) {
           ctx.fillStyle = Neon.rgba(Neon.ice, 0.28)
           ctx.beginPath(); ctx.arc(d.x - 30 + i * 16, d.y + d.r + 12, 4, 0, Math.PI * 2); ctx.fill()
@@ -420,14 +526,23 @@ Item {
         ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.stroke()
         ctx.restore()
       } else if (d.kind === "archdots") {
-        // The original's top rail is studded with red posts the whole way
-        // round the arch, and they are the one warm accent up there.
+        // The original's top rail is studded with red reflector bands the
+        // whole way round the arch -- little rectangular plaques straddling
+        // the wall, and they are the one warm accent up there.
         ctx.save()
         for (var ad = 0; ad < d.n; ad++) {
           var aa = (d.from + (d.to - d.from) * (ad / (d.n - 1))) * Math.PI / 180
           var ax = d.cx + d.rx * Math.cos(aa), ay = d.cy - d.ry * Math.sin(aa)
-          ctx.fillStyle = Neon.rgba(Neon.deepRed, 0.75)
-          ctx.beginPath(); ctx.arc(ax, ay, 3.4, 0, Math.PI * 2); ctx.fill()
+          var ta = Math.atan2(-d.ry * Math.cos(aa), -d.rx * Math.sin(aa))
+          ctx.save()
+          ctx.translate(ax, ay)
+          ctx.rotate(ta)
+          ctx.fillStyle = Neon.rgba(Neon.deepRed, 0.9)
+          ctx.fillRect(-3.8, -2, 7.6, 4)
+          ctx.strokeStyle = "rgba(10,8,16,0.7)"
+          ctx.lineWidth = 0.8
+          ctx.strokeRect(-3.8, -2, 7.6, 4)
+          ctx.restore()
         }
         ctx.restore()
       } else if (d.kind === "lanepost") {
@@ -439,33 +554,88 @@ Item {
         ctx.lineCap = "butt"
         ctx.restore()
       } else if (d.kind === "lamps") {
+        // Rollover buttons: on the original these are solid cream discs with
+        // a dark rim and a specular dot, not glowing rings -- hardware, not
+        // light bulbs.
         ctx.save()
         for (var lp = 0; lp < d.pts.length; lp++) {
           var L = d.pts[lp]
-          var lc = L.c === "ice" ? Neon.ice : (L.c === "amber" ? Neon.amber : Neon.gold)
-          ctx.fillStyle = Neon.rgba(lc, 0.10)
+          var lc = L.c === "ice" ? "#e8ddc0" : (L.c === "amber" ? "#e8c040" : "#f0d878")
+          ctx.fillStyle = Neon.rgba(lc, 0.14)
           ctx.beginPath(); ctx.arc(L.x, L.y, 8, 0, Math.PI * 2); ctx.fill()
-          ctx.fillStyle = Neon.rgba(lc, 0.5)
-          ctx.beginPath(); ctx.arc(L.x, L.y, 4.2, 0, Math.PI * 2); ctx.fill()
-          ctx.strokeStyle = Neon.rgba(lc, 0.7)
-          ctx.lineWidth = 1
-          ctx.beginPath(); ctx.arc(L.x, L.y, 4.2, 0, Math.PI * 2); ctx.stroke()
+          ctx.fillStyle = Neon.rgba(lc, 0.92)
+          ctx.beginPath(); ctx.arc(L.x, L.y, 4.6, 0, Math.PI * 2); ctx.fill()
+          ctx.strokeStyle = "rgba(8,10,20,0.7)"
+          ctx.lineWidth = 1.1
+          ctx.beginPath(); ctx.arc(L.x, L.y, 4.6, 0, Math.PI * 2); ctx.stroke()
+          ctx.fillStyle = "rgba(255,255,255,0.75)"
+          ctx.beginPath(); ctx.arc(L.x - 1.3, L.y - 1.4, 1.2, 0, Math.PI * 2); ctx.fill()
         }
+        ctx.restore()
+      } else if (d.kind === "planet") {
+        // A small ringed planet sitting on the marble, lit like everything
+        // else from the top-left. The ring passes behind the body's top and
+        // in front of its bottom.
+        ctx.save()
+        ctx.save()
+        ctx.translate(d.x, d.y)
+        ctx.rotate(-0.38)
+        ctx.strokeStyle = "rgba(190,200,228,0.4)"
+        ctx.lineWidth = 2
+        ctx.beginPath(); ctx.ellipse(0, 0, d.r * 1.75, d.r * 0.5, 0, Math.PI, Math.PI * 2); ctx.stroke()
+        ctx.restore()
+        var pg = ctx.createRadialGradient(d.x - d.r * 0.4, d.y - d.r * 0.4, d.r * 0.15, d.x, d.y, d.r)
+        pg.addColorStop(0, "#96a2c0")
+        pg.addColorStop(0.6, "#4c567a")
+        pg.addColorStop(1, "#20263e")
+        ctx.fillStyle = pg
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill()
+        ctx.strokeStyle = "rgba(24,30,52,0.55)"
+        ctx.lineWidth = 1.4
+        for (var pb = -1; pb <= 1; pb++) {
+          ctx.beginPath()
+          ctx.ellipse(d.x, d.y + pb * d.r * 0.35, d.r * 0.88, d.r * 0.26, 0, 0.15, Math.PI - 0.15)
+          ctx.stroke()
+        }
+        ctx.save()
+        ctx.translate(d.x, d.y)
+        ctx.rotate(-0.38)
+        ctx.strokeStyle = "rgba(205,215,238,0.6)"
+        ctx.lineWidth = 2.2
+        ctx.beginPath(); ctx.ellipse(0, 0, d.r * 1.75, d.r * 0.5, 0, 0, Math.PI); ctx.stroke()
+        ctx.restore()
+        ctx.restore()
+      } else if (d.kind === "crater") {
+        // A meteor pit: dark floor shading to nothing, with the rim catching
+        // the light on the top-left like every other raised lip on the table.
+        ctx.save()
+        var cg = ctx.createRadialGradient(d.x, d.y, 1, d.x, d.y, d.r)
+        cg.addColorStop(0, "rgba(8,12,26,0.85)")
+        cg.addColorStop(0.7, "rgba(18,26,52,0.45)")
+        cg.addColorStop(1, "rgba(18,26,52,0)")
+        ctx.fillStyle = cg
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill()
+        ctx.strokeStyle = "rgba(160,180,220,0.45)"
+        ctx.lineWidth = 1.3
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 0.8, Math.PI * 0.65, Math.PI * 1.45)
+        ctx.stroke()
         ctx.restore()
       } else if (d.kind === "starburst") {
         // The purple burst behind the flippers -- on the original it is a
         // solid lavender splash, the brightest thing at the bottom of the
         // table, so it gets real paint rather than a tint.
         ctx.save()
-        ctx.fillStyle = Neon.rgba("#7a5fd0", 0.55)
-        for (var i = -3; i <= 3; i++) {
-          var a = -Math.PI / 2 + i * 0.33
-          var reach = i === 0 ? 150 : 128 - Math.abs(i) * 12
+        ctx.fillStyle = Neon.rgba("#8a70dc", 0.72)
+        ctx.strokeStyle = Neon.rgba("#3a2a70", 0.8)
+        ctx.lineWidth = 1.4
+        for (var i = -4; i <= 4; i++) {
+          var a = -Math.PI / 2 + i * 0.27
+          var reach = i === 0 ? 196 : 168 - Math.abs(i) * 13
           ctx.beginPath()
           ctx.moveTo(d.x, d.y)
-          ctx.lineTo(d.x + Math.cos(a - 0.10) * reach, d.y + Math.sin(a - 0.10) * reach)
-          ctx.lineTo(d.x + Math.cos(a + 0.10) * reach, d.y + Math.sin(a + 0.10) * reach)
-          ctx.closePath(); ctx.fill()
+          ctx.lineTo(d.x + Math.cos(a - 0.09) * reach, d.y + Math.sin(a - 0.09) * reach)
+          ctx.lineTo(d.x + Math.cos(a + 0.09) * reach, d.y + Math.sin(a + 0.09) * reach)
+          ctx.closePath(); ctx.fill(); ctx.stroke()
         }
         ctx.restore()
       }
@@ -519,6 +689,31 @@ Item {
         height: width
         scale: 1 + flash * 0.16
 
+        // Drop shadow, thrown down-right by the top-left light.
+        Rectangle {
+          anchors.centerIn: parent
+          anchors.horizontalCenterOffset: view.u(2)
+          anchors.verticalCenterOffset: view.u(4)
+          width: parent.width * 1.3
+          height: width
+          radius: width / 2
+          color: Qt.rgba(0, 0, 0, 0.4)
+        }
+        // The cylinder body under the cap, dropped a touch so the cap sits on
+        // it -- light across the top, shade pooling at the bottom.
+        Rectangle {
+          anchors.centerIn: parent
+          anchors.verticalCenterOffset: view.u(2.5)
+          width: parent.width * 1.24
+          height: width
+          radius: width / 2
+          gradient: Gradient {
+            GradientStop { position: 0; color: "#2c2654" }
+            GradientStop { position: 1; color: "#0c0a1c" }
+          }
+          border.width: Math.max(1, view.u(1.2))
+          border.color: Qt.alpha("#4a4480", 0.8)
+        }
         // The cap: solid ivory, shading to grey at the rim, brightening when
         // it pops.
         Rectangle {
@@ -546,7 +741,7 @@ Item {
             color: Qt.alpha("#c82818", 0.9 + bump.flash * 0.1)
           }
         }
-        // The dark eye with its red pupil.
+        // The green eye at the centre, ringed in cream like the original's.
         Rectangle {
           anchors.centerIn: parent
           width: parent.width * 0.30
@@ -558,10 +753,10 @@ Item {
         }
         Rectangle {
           anchors.centerIn: parent
-          width: parent.width * 0.13
+          width: parent.width * 0.20
           height: width
           radius: width / 2
-          color: Qt.alpha("#e03820", 0.75 + bump.flash * 0.25)
+          color: Qt.alpha("#2e9a4e", 0.8 + bump.flash * 0.2)
         }
         // The pop, as a ring thrown outward.
         Rectangle {
@@ -599,6 +794,12 @@ Item {
         height: view.u(9)
         rotation: Math.atan2(spec.y2 - spec.y1, spec.x2 - spec.x1) * 180 / Math.PI
 
+        Rectangle {
+          anchors.fill: parent
+          radius: view.u(2)
+          color: Qt.rgba(0, 0, 0, 0.35)
+          transform: Translate { x: view.u(2); y: view.u(3) }
+        }
         Rectangle {
           anchors.fill: parent
           radius: view.u(2)
@@ -660,17 +861,45 @@ Item {
         width: view.u(visR * 2.4)
         height: width
 
+        // Drop shadow under the collar.
+        Rectangle {
+          anchors.centerIn: parent
+          anchors.horizontalCenterOffset: view.u(1.5)
+          anchors.verticalCenterOffset: view.u(3)
+          width: parent.width * 1.04
+          height: width
+          radius: width / 2
+          color: Qt.rgba(0, 0, 0, 0.4)
+        }
+        // The collar: a metal ring, lit across the top and shading away at
+        // the bottom.
         Rectangle {
           anchors.fill: parent
           radius: width / 2
-          color: "#01030a"
-          border.width: Math.max(1, view.u(1.4))
+          gradient: Gradient {
+            GradientStop { position: 0; color: "#8a7ac0" }
+            GradientStop { position: 0.5; color: "#44366e" }
+            GradientStop { position: 1; color: "#16102e" }
+          }
+          border.width: Math.max(1, view.u(1))
           border.color: Qt.alpha(parent.armed ? Neon.lime : Neon.violet, 0.5 + parent.flash * 0.5)
+        }
+        // The pit sits a touch high inside the collar, so the bottom rim
+        // reads thicker -- the cheap trick that makes a flat circle a hole
+        // you are looking down into.
+        Rectangle {
+          id: pit
+          anchors.centerIn: parent
+          anchors.verticalCenterOffset: -view.u(1.5)
+          width: parent.width * 0.82
+          height: width
+          radius: width / 2
+          color: "#01030a"
         }
         // The swirl: a dashed ring that never stops turning.
         Canvas {
           id: swirl
-          anchors.fill: parent
+          anchors.fill: pit
           onPaint: {
             var ctx = getContext("2d")
             ctx.reset()
@@ -720,6 +949,15 @@ Item {
         height: width
 
         Rectangle {
+          anchors.centerIn: parent
+          anchors.horizontalCenterOffset: view.u(1.5)
+          anchors.verticalCenterOffset: view.u(3)
+          width: parent.width
+          height: width
+          radius: width / 2
+          color: Qt.rgba(0, 0, 0, 0.35)
+        }
+        Rectangle {
           anchors.fill: parent
           radius: width / 2
           gradient: Gradient {
@@ -761,6 +999,17 @@ Item {
         width: view.u(26)
         height: view.u(26)
 
+        // The cream rollover button the lamp sits in -- hardware first,
+        // light second, same as the round buttons dotting the playfield.
+        Rectangle {
+          anchors.centerIn: parent
+          width: view.u(23)
+          height: width
+          radius: width / 2
+          color: "#dcc880"
+          border.width: Math.max(1, view.u(1.2))
+          border.color: Qt.rgba(0.05, 0.06, 0.12, 0.7)
+        }
         Rectangle {
           anchors.centerIn: parent
           width: view.u(36)
@@ -795,9 +1044,9 @@ Item {
           textFormat: Text.PlainText
           anchors.centerIn: parent
           text: spec.letter
-          color: parent.lit ? Neon.lime
-               : parent.litNow ? Neon.gold
-               : Qt.alpha(Neon.cyan, 0.55)
+          color: parent.lit ? "#1a7a2e"
+               : parent.litNow ? "#966a08"
+               : Qt.alpha("#2c3c5c", 0.85)
           font.family: "monospace"
           font.bold: true
           font.pixelSize: Math.max(8, view.u(12))
@@ -841,7 +1090,8 @@ Item {
       }
     }
 
-    // ---- plunger: the classic red knob on a bright steel spring
+    // ---- plunger: the classic red knob on a bright steel spring, seated in
+    // a chrome housing at the foot of the lane
     Rectangle {
       id: plunger
       property real charge: 0
@@ -855,9 +1105,25 @@ Item {
       border.width: Math.max(1, view.u(1.4))
       border.color: "#e8dcd0"
 
+      // The chrome collar the knob rides in.
+      Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.bottom
+        anchors.topMargin: -view.u(1)
+        width: parent.width + view.u(4)
+        height: view.u(4)
+        radius: view.u(2)
+        gradient: Gradient {
+          GradientStop { position: 0; color: "#c8d4e2" }
+          GradientStop { position: 1; color: "#4a5868" }
+        }
+        border.width: 1
+        border.color: Qt.alpha("#1c2430", 0.8)
+      }
+
       // Spring: a stack of bars that squashes as the plunger is drawn back.
       Column {
-        y: parent.height
+        y: parent.height + view.u(3)
         width: parent.width
         spacing: view.u(4) * (1 - plunger.charge * 0.7)
         Repeater {
@@ -869,6 +1135,24 @@ Item {
           }
         }
       }
+    }
+
+    // The housing plate at the very foot of the lane: brushed steel with a
+    // dark lower edge, the thing the spring bottoms out against.
+    Rectangle {
+      visible: view.table !== null
+      width: view.table ? view.u(view.table.plunger.laneRight - view.table.plunger.laneLeft - 2) : 0
+      height: view.u(10)
+      x: view.table ? view.u(view.table.plunger.laneLeft + 1) : 0
+      y: view.table ? view.u(view.table.plunger.y) + view.u(34) : 0
+      radius: view.u(2)
+      gradient: Gradient {
+        GradientStop { position: 0; color: "#aebccf" }
+        GradientStop { position: 0.5; color: "#5c6c80" }
+        GradientStop { position: 1; color: "#232c3a" }
+      }
+      border.width: 1
+      border.color: Qt.alpha("#141c28", 0.9)
     }
 
     // ---- flippers
@@ -891,6 +1175,13 @@ Item {
         transformOrigin: Item.Left
         rotation: angle * 180 / Math.PI
 
+        // The bat's shadow on the floor, thrown down-right.
+        Rectangle {
+          anchors.fill: parent
+          radius: height / 2
+          color: Qt.rgba(0, 0, 0, 0.35)
+          transform: Translate { x: view.u(2.5); y: view.u(4) }
+        }
         Rectangle {
           anchors.fill: parent
           radius: height / 2
@@ -1053,8 +1344,9 @@ Item {
           Behavior on color { ColorAnimation { duration: 120 } }
         }
 
-        // Speed halo: the faster it goes the harder it burns; multiball burns
-        // magenta so the extra balls read at a glance.
+        // Speed halo: the faster it goes the harder it burns; multiball turns
+        // warm so the extra balls read at a glance. Silver, not neon -- the
+        // classic table's ball is chrome, and chrome does not glow cyan.
         Rectangle {
           anchors.fill: parent
           anchors.margins: -view.u(6)
@@ -1062,8 +1354,8 @@ Item {
           color: "transparent"
           border.width: Math.max(1, view.u(1.4))
           border.color: view.multiball
-            ? Qt.alpha(Neon.magenta, 0.2 + parent.speedFrac * 0.6)
-            : Qt.alpha(Neon.cyan, 0.14 + parent.speedFrac * 0.5)
+            ? Qt.alpha("#e8d8a0", 0.18 + parent.speedFrac * 0.45)
+            : Qt.alpha("#e8f0f8", 0.10 + parent.speedFrac * 0.38)
         }
         Rectangle {
           anchors.fill: parent
@@ -1218,8 +1510,8 @@ Item {
         ghost.frac = frac
         ghost.x = view.u(pt[0]) - ghost.width / 2
         ghost.y = view.u(pt[1]) - ghost.height / 2
-        ghost.color = view.multiball ? Neon.magenta : Neon.cyan
-        ghost.opacity = frac * 0.38 * Math.min(1, sp / 900)
+        ghost.color = view.multiball ? "#e8d8a0" : "#cfe0ec"
+        ghost.opacity = frac * 0.3 * Math.min(1, sp / 900)
       }
     }
 

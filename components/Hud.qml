@@ -63,7 +63,7 @@ Item {
     if (game.messages.length !== lineCount) {
       lineCount = game.messages.length
       var out = []
-      for (var i = game.messages.length - 1; i >= 0 && out.length < 9; i--) out.push(game.messages[i])
+      for (var i = game.messages.length - 1; i >= 0 && out.length < 6; i--) out.push(game.messages[i])
       lines = out
     }
   }
@@ -76,46 +76,182 @@ Item {
     radius: hud.px(6)
   }
 
+  // The backglass is a sky, not a panel: stars and a smoulder of nebula
+  // behind everything, the same sky the playfield bed wears.
+  Canvas {
+    id: sky
+    anchors.fill: parent
+    onPaint: {
+      var ctx = getContext("2d")
+      ctx.reset()
+      var seed = 11
+      function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+      function blob(bx, by, br, col, a) {
+        var g = ctx.createRadialGradient(bx, by, 2, bx, by, br)
+        g.addColorStop(0, col)
+        g.addColorStop(1, "rgba(0,0,0,0)")
+        ctx.globalAlpha = a
+        ctx.fillStyle = g
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill()
+        ctx.globalAlpha = 1
+      }
+      blob(width * 0.15, height * 0.12, width * 0.55, "#3a3080", 0.5)
+      blob(width * 0.9, height * 0.55, width * 0.4, "#6a2a38", 0.35)
+      blob(width * 0.3, height * 0.9, width * 0.5, "#243a6a", 0.4)
+      for (var i = 0; i < 90; i++) {
+        ctx.fillStyle = "rgba(230,240,255," + (0.12 + rnd() * 0.5) + ")"
+        ctx.beginPath()
+        ctx.arc(rnd() * width, rnd() * height, 0.4 + rnd() * 1.0, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+  }
+
   Column {
     id: col
     anchors.fill: parent
     anchors.margins: hud.px(16)
-    spacing: hud.px(12)
+    spacing: hud.px(10)
 
-    // ---- title
-    Row {
+    // ---- backglass banner: the arched silver title over a shuttle with
+    // solar-panel wings, the way the original's backglass leads with its name
+    Canvas {
+      id: banner
       width: parent.width
-      spacing: hud.px(8)
+      height: hud.px(86)
 
-      Rectangle {
-        width: hud.px(4); height: hud.px(20)
-        color: Neon.gold
-        anchors.verticalCenter: parent.verticalCenter
-      }
-      Text {
-        textFormat: Text.PlainText
-        text: "NEON CADET"
-        color: "#e8e4f0"          // the original's header is silver, not gold
-        font.family: hud.fontFamily
-        font.pixelSize: hud.px(18)
-        font.bold: true
-        font.letterSpacing: hud.px(2)
-        anchors.verticalCenter: parent.verticalCenter
+      onPaint: {
+        var ctx = getContext("2d")
+        ctx.reset()
+        var w = width, h = height
+
+        // The ship, drawn first so the title's arc clears it: a dart wedge
+        // with two solar-panel wings, climbing to the right.
+        ctx.save()
+        ctx.translate(w * 0.5, h * 0.66)
+        ctx.rotate(-0.32)
+        var s = w / 300
+        function panel(px, py, pw, ph) {
+          ctx.save()
+          ctx.translate(px, py)
+          ctx.beginPath()
+          ctx.moveTo(0, 0)
+          ctx.lineTo(pw - 8 * s, -6 * s)
+          ctx.lineTo(pw, ph - 6 * s)
+          ctx.lineTo(8 * s, ph)
+          ctx.closePath()
+          ctx.fillStyle = "#3a5a96"
+          ctx.fill()
+          ctx.strokeStyle = "#1c2c4c"
+          ctx.lineWidth = 1.4
+          ctx.stroke()
+          ctx.strokeStyle = "rgba(16,26,46,0.7)"
+          ctx.lineWidth = 1
+          for (var gi = 1; gi < 4; gi++) {
+            ctx.beginPath()
+            ctx.moveTo(gi * pw / 4, -6 * s * (1 - gi / 4) + 0)
+            ctx.lineTo(gi * pw / 4 + 8 * s, ph - 6 * s * (1 - gi / 4))
+            ctx.stroke()
+          }
+          ctx.restore()
+        }
+        panel(-88 * s, -40 * s, 62 * s, 24 * s)
+        panel(26 * s, 16 * s, 62 * s, 24 * s)
+        // Engine glow, behind the tail.
+        var eg = ctx.createRadialGradient(-44 * s, 0, 1, -44 * s, 0, 18 * s)
+        eg.addColorStop(0, "rgba(255,190,90,0.95)")
+        eg.addColorStop(1, "rgba(200,60,20,0)")
+        ctx.fillStyle = eg
+        ctx.beginPath(); ctx.arc(-44 * s, 0, 18 * s, 0, Math.PI * 2); ctx.fill()
+        // The hull: a silver dart shading to slate underneath.
+        var hull = ctx.createLinearGradient(0, -16 * s, 0, 16 * s)
+        hull.addColorStop(0, "#d8dee8")
+        hull.addColorStop(0.55, "#8a94a8")
+        hull.addColorStop(1, "#3c4456")
+        ctx.beginPath()
+        ctx.moveTo(52 * s, 0)
+        ctx.lineTo(-18 * s, -15 * s)
+        ctx.lineTo(-40 * s, -8 * s)
+        ctx.lineTo(-40 * s, 8 * s)
+        ctx.lineTo(-18 * s, 15 * s)
+        ctx.closePath()
+        ctx.fillStyle = hull
+        ctx.fill()
+        ctx.strokeStyle = "#141a28"
+        ctx.lineWidth = 1.4
+        ctx.stroke()
+        // Canopy.
+        ctx.beginPath()
+        ctx.ellipse(14 * s, -5 * s, 9 * s, 4.5 * s, -0.15, 0, Math.PI * 2)
+        ctx.fillStyle = "#9ad0e8"
+        ctx.fill()
+        ctx.strokeStyle = "#24344a"
+        ctx.lineWidth = 1
+        ctx.stroke()
+        ctx.restore()
+
+        // The title, arched like the original's backglass: silver letters on
+        // a wide ∩, each one standing on the curve.
+        var title = "NEON CADET"
+        ctx.font = "bold " + hud.px(16) + "px " + hud.fontFamily
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        var R = w * 1.05
+        var cx = w / 2, cy = h * 0.30 + R
+        var span = 0.92
+        for (var i = 0; i < title.length; i++) {
+          var a = -span / 2 + span * (i / (title.length - 1))
+          ctx.save()
+          ctx.translate(cx + R * Math.sin(a), cy - R * Math.cos(a))
+          ctx.rotate(a)
+          ctx.lineWidth = 3
+          ctx.strokeStyle = "rgba(10,12,24,0.85)"
+          ctx.strokeText(title[i], 0, 0)
+          ctx.fillStyle = "#e9edf5"
+          ctx.fillText(title[i], 0, 0)
+          ctx.restore()
+        }
       }
     }
 
-    // ---- score: the original's readout is a lavender LCD, not an amber one
+    // ---- score: the original's readout is a lavender LCD in a metal frame,
+    // the player number boxed off to its left
     Rectangle {
       width: parent.width
       height: hud.px(84)
-      color: Qt.rgba(0.62, 0.5, 0.98, 0.06)
-      border.width: 1
-      border.color: Qt.alpha("#8a78d8", 0.5)
+      color: Qt.rgba(0.01, 0.02, 0.05, 0.6)
+      border.width: 2
+      border.color: Qt.alpha(Neon.metalDark, 0.9)
       radius: hud.px(4)
 
+      Rectangle {
+        id: playerBox
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.margins: hud.px(8)
+        width: hud.px(30)
+        color: "transparent"
+        border.width: 2
+        border.color: Qt.alpha(Neon.metalDark, 0.9)
+        radius: hud.px(3)
+        Text {
+          textFormat: Text.PlainText
+          anchors.centerIn: parent
+          text: "1"
+          color: "#bfa4fc"
+          font.family: hud.fontFamily
+          font.pixelSize: hud.px(24)
+          font.bold: true
+        }
+      }
+
       Column {
-        anchors.centerIn: parent
-        width: parent.width - hud.px(20)
+        anchors.left: playerBox.right
+        anchors.leftMargin: hud.px(12)
+        anchors.right: parent.right
+        anchors.rightMargin: hud.px(10)
+        anchors.verticalCenter: parent.verticalCenter
         spacing: hud.px(2)
 
         Text {

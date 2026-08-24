@@ -465,6 +465,13 @@ function build() {
   // and a row beside them only reads as clutter.
   decals.push({ kind: "lamps", pts: lamps })
 
+  // Floor art in the original's vocabulary: a small ringed planet and a
+  // couple of meteor craters on the open marble, where the original scatters
+  // its own planets and pits. Kept clear of lanes, saucers and lamp rows.
+  decals.push({ kind: "planet", x: 390, y: 375, r: 18 })
+  decals.push({ kind: "crater", x: 285, y: 395, r: 8 })
+  decals.push({ kind: "crater", x: 105, y: 520, r: 9 })
+
   return {
     width: W, height: H, ballRadius: BALL_R, drainY: DRAIN_Y,
     laneX: LANE_X, rightX: RIGHT_X,

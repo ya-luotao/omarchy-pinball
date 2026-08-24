@@ -22,21 +22,21 @@ var steel   = "#8fa8bd"
 // The classic table's colours: deep blue felt, yellow rubber and bumper
 // caps, a red plunger, warm LED gold on the backglass.
 var gold      = "#ffd23e"
-var fieldHi   = "#1b2c5e"
-var fieldMid  = "#101c42"
-var fieldLo   = "#060a1c"
+var fieldHi   = "#2a3c80"
+var fieldMid  = "#1c2756"
+var fieldLo   = "#171a3e"
 var steelBlue = "#7fa8d8"
 var deepRed   = "#c22a18"
 
 // The painted-metal vocabulary of the original's furniture: a dark navy
 // body, a lighter top edge where the light catches it, and the red trim
 // stripe the lower half of the table wears.
-var wallBody  = "#0e1838"
-var wallHi    = "#5a76ac"
+var wallBody  = "#101c46"
+var wallHi    = "#6a86c0"
 var trimRed   = "#b8281c"
 var metal     = "#c3cfdd"
 var metalDark = "#5c6c80"
-var vein      = "#3a5498"
+var vein      = "#4e6cb8"
 
 function rgba(hex, a) {
   var h = hex.replace("#", "")

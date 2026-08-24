@@ -199,11 +199,11 @@ Item {
   function decorate(ev) {
     switch (ev.tag) {
     case "bumper":
-      tableView.burst(ev.x, ev.y, Neon.cyan, 7, 520)
+      tableView.burst(ev.x, ev.y, Neon.gold, 7, 520)
       kick((Math.random() - 0.5) * 3, 1.5)
       break
     case "sling":
-      tableView.burst(ev.x, ev.y, Neon.magenta, 5, 480)
+      tableView.burst(ev.x, ev.y, Neon.ice, 5, 480)
       kick((Math.random() - 0.5) * 2, 1)
       break
     case "mtarget":
@@ -522,8 +522,9 @@ Item {
       color: Neon.bg
     }
 
-    // Backdrop: a receding grid over deep space blue, because a cabinet needs
-    // a room to stand in.
+    // Backdrop: deep space and a smoulder of nebula behind the cabinet, the
+    // same sky the backglass wears -- a cabinet needs a room to stand in, and
+    // this machine's room is space, not a synthwave grid.
     Canvas {
       anchors.fill: parent
       renderTarget: Canvas.Image
@@ -538,21 +539,28 @@ Item {
         ctx.fillStyle = g
         ctx.fillRect(0, 0, width, height)
 
-        ctx.strokeStyle = Neon.rgba(Neon.steelBlue, 0.05)
-        ctx.lineWidth = 1
-        var horizon = height * 0.24
-        for (var i = -14; i <= 14; i++) {
-          ctx.beginPath()
-          ctx.moveTo(width / 2 + i * width * 0.03, horizon)
-          ctx.lineTo(width / 2 + i * width * 0.24, height)
-          ctx.stroke()
+        function blob(bx, by, br, col, a) {
+          var bg2 = ctx.createRadialGradient(bx, by, 2, bx, by, br)
+          bg2.addColorStop(0, col)
+          bg2.addColorStop(1, "rgba(0,0,0,0)")
+          ctx.globalAlpha = a
+          ctx.fillStyle = bg2
+          ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill()
+          ctx.globalAlpha = 1
         }
-        var y = horizon
-        var gap = 6
-        while (y < height) {
-          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke()
-          gap *= 1.24
-          y += gap
+        blob(width * 0.18, height * 0.22, width * 0.32, "#2c2a6e", 0.5)
+        blob(width * 0.86, height * 0.62, width * 0.28, "#5a2430", 0.4)
+        blob(width * 0.55, height * 0.9, width * 0.3, "#1c2c56", 0.45)
+        // The red giant that hangs over the table's arch, out in the room too.
+        blob(width * 0.9, height * 0.1, width * 0.1, "#8a3a28", 0.5)
+
+        var seed = 5
+        function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+        for (var i = 0; i < 170; i++) {
+          ctx.fillStyle = "rgba(230,240,255," + (0.1 + rnd() * 0.5) + ")"
+          ctx.beginPath()
+          ctx.arc(rnd() * width, rnd() * height, 0.5 + rnd() * 1.2, 0, Math.PI * 2)
+          ctx.fill()
         }
       }
     }
@@ -574,10 +582,10 @@ Item {
         Rectangle {
           anchors.fill: parent
           anchors.margins: -Math.round(panel.margin * 0.4)
-          radius: Math.round(panel.margin * 0.5)
-          color: "#050b18"
+          radius: Math.round(panel.margin * 0.25)
+          color: "#04070f"
           border.width: 2
-          border.color: Qt.alpha(Neon.steelBlue, 0.55)
+          border.color: Qt.alpha(Neon.metalDark, 0.8)
         }
 
         TableView {
@@ -668,21 +676,21 @@ Item {
       visible: root.flashLevel > 0.01
     }
 
-    // ---- CRT: scanlines and a vignette, drawn once and left alone
+    // ---- a soft vignette for focus, drawn once and left alone. No scanlines:
+    // the original's screen is bright and clean, and the table's own texture
+    // is doing the talking now.
     Canvas {
       anchors.fill: parent
-      opacity: 0.5
+      opacity: 0.45
       renderTarget: Canvas.Image
       renderStrategy: Canvas.Threaded
       onPaint: {
         var ctx = getContext("2d")
         ctx.reset()
-        ctx.fillStyle = "rgba(0,0,0,0.30)"
-        for (var y = 0; y < height; y += 3) ctx.fillRect(0, y, width, 1)
-        var v = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35,
+        var v = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.38,
                                          width / 2, height / 2, Math.max(width, height) * 0.78)
         v.addColorStop(0, "rgba(0,0,0,0)")
-        v.addColorStop(1, "rgba(0,0,0,0.75)")
+        v.addColorStop(1, "rgba(0,0,0,0.6)")
         ctx.fillStyle = v
         ctx.fillRect(0, 0, width, height)
       }
@@ -702,13 +710,13 @@ Item {
           textFormat: Text.PlainText
           anchors.horizontalCenter: parent.horizontalCenter
           text: root.paused ? "PAUSED" : "GAME OVER"
-          color: Neon.magenta
+          color: "#bfa4fc"
           font.family: root.fontFamily
           font.pixelSize: Math.round(panel.height * 0.09)
           font.bold: true
           font.letterSpacing: Math.round(panel.height * 0.012)
           style: Text.Outline
-          styleColor: Qt.alpha(Neon.cyan, 0.7)
+          styleColor: Qt.alpha("#2a1c58", 0.85)
         }
         Text {
           textFormat: Text.PlainText

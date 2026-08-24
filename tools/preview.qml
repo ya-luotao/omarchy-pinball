@@ -5,6 +5,7 @@
 import QtQuick
 import "../Table.js" as Table
 import "../Game.js" as Game
+import "../Physics.js" as Physics
 import "../components"
 
 Item {
@@ -49,6 +50,29 @@ Item {
     if (rest.length > 1 && rest[1]) root.scaleFactor = parseFloat(rest[1])
     if (rest.length > 2) root.mode = rest[2]
     root.tableData = Table.build()
+    if (root.mode === "ball") {
+      // A ball mid-flight, so the trail and halo can be judged too.
+      var W = Physics.makeWorld({
+        width: root.tableData.width, height: root.tableData.height,
+        ballRadius: root.tableData.ballRadius, drainY: root.tableData.drainY,
+        gravity: 1250, drag: 0.05
+      })
+      W.colliders = root.tableData.colliders
+      W.sensors = root.tableData.sensors
+      W.flippers = [Physics.makeFlipper(root.tableData.flippers.left),
+                    Physics.makeFlipper(root.tableData.flippers.right)]
+      var b = Physics.makeBall(300, 500, root.tableData.ballRadius)
+      b.vx = 700
+      b.vy = -1500
+      b.launched = true
+      W.balls = [b]
+      tv.world = W
+      for (var s = 0; s < 26; s++) {
+        Physics.stepWorld(W, 0.016)
+        W.events.length = 0
+        tv.sync(0.016)
+      }
+    }
     if (root.mode === "hud") {
       // Dress the HUD as mid-game: a mission accepted, some letters, a combo.
       var g = Game.newGame({ balls: 3 })
