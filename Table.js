@@ -90,6 +90,8 @@ function build() {
   // ---- outer shell ------------------------------------------------------
   var arch = arcPoints(ARCH_CX, ARCH_CY, ARCH_RX, ARCH_RY, 180, 0, 40)
   addPoly(arch, { kind: "wall", e: 0.4, f: 0.02 }, "wall")
+  decals.push({ kind: "archdots", cx: ARCH_CX, cy: ARCH_CY,
+                rx: ARCH_RX - 7, ry: ARCH_RY - 7, from: 176, to: 4, n: 21 })
   add(seg(LEFT_X, ARCH_CY, LEFT_X, 600, { kind: "wall", e: 0.4 }))
   add(seg(RIGHT_X, ARCH_CY, RIGHT_X, 752, { kind: "wall", e: 0.4 }))
 
@@ -123,7 +125,7 @@ function build() {
   // where Time Warp asks for two jumps. The speed gate does the same work here
   // as at the gravity well: wide mouth, slow lip.
   var hyperspace = sensorCircle("hyperspace", 72, 190, 26, {
-    tag: "hyperspace", maxSpeed: 1500,
+    tag: "hyperspace", maxSpeed: 1500, visR: 17,
     hole: { id: "hyperspace", x: 72, y: 190, holdTime: 0.8, ejectVx: 880, ejectVy: -180 }
   })
   sensors.push(hyperspace)
@@ -137,7 +139,7 @@ function build() {
   // high and skips them, a stalled plunge drops through and collects.
   var laneXs = [202, 230, 258, 286]
   for (var d = 0; d <= 4; d++)
-    polys.push({ pts: [[188 + d * 28, 48], [188 + d * 28, 68]], kind: "guide" })
+    decals.push({ kind: "lanepost", x: 188 + d * 28, y0: 44, y1: 72 })
   var lanes = [
     sensorCircle("laneD", laneXs[0], 58, 10, { tag: "lane", letter: "D" }),
     sensorCircle("laneA1", laneXs[1], 58, 10, { tag: "lane", letter: "A" }),
@@ -166,7 +168,7 @@ function build() {
   // Straight up was measured to be a loop: into the lower bumper, popped back
   // down, into the hole again, forever.
   var blackhole = sensorCircle("blackhole", 260, 285, 15, {
-    tag: "blackhole",
+    tag: "blackhole", visR: 15,
     hole: { id: "blackhole", x: 260, y: 285, holdTime: 1.0, ejectVx: -300, ejectVy: -1350 }
   })
   sensors.push(blackhole)
@@ -184,11 +186,11 @@ function build() {
   // centre is a cannon aimed at the drain: the ball rose, fell down the same
   // line it left on, and the well itself became the table's deadliest shot.
   var gravitywell = sensorCircle("gravitywell", 241, 512, 40, {
-    tag: "gravitywell", maxSpeed: 1450,
+    tag: "gravitywell", maxSpeed: 1450, visR: 19,
     hole: { id: "gravitywell", x: 241, y: 512, holdTime: 0.9, ejectVx: 200, ejectVy: -980 }
   })
   sensors.push(gravitywell)
-  decals.push({ kind: "gravitywell", x: 241, y: 512, r: 67 })
+  decals.push({ kind: "gravitywell", x: 241, y: 512, r: 92 })
 
   // ---- wormhole (left) ----------------------------------------------------
   // The purple structure on the left. The portal only swallows when the
@@ -208,7 +210,17 @@ function build() {
   })
   sensors.push(wormholeL)
   sensors.push(wormholeR)
-  decals.push({ kind: "wormhole", x: 16, y: 264, w: 165, h: 165 })
+  // The raised mass is traced along the edge that was actually built above,
+  // not drawn as a rectangle beside it. A square slab with the real edge
+  // running diagonally across it read as two unrelated things in the same
+  // place, and told the player the wrong story about where the ball can go.
+  decals.push({
+    kind: "wormhole",
+    pts: [[20, 246], [112, 238], [140, 250], [174, 268], [168, 336],
+          [162, 392], [138, 428], [96, 440], [20, 440]],
+    ramp: [[168, 280], [140, 300], [110, 318], [80, 330]],
+    portal: { x: 64, y: 336, r: 21 }
+  })
 
   // ---- the wormhole platform's edge ---------------------------------------
   // The original's purple mass is a raised structure, and it fills the whole
@@ -420,6 +432,34 @@ function build() {
   // The purple starburst between the flippers, straight off the original art.
   decals.push({ kind: "starburst", x: PLAY_CX, y: 760 })
 
+  // ---- lamp inserts --------------------------------------------------------
+  // The original's playfield is dotted with round lamps, in rows that trace
+  // every path the ball takes, and they are most of why it reads as a machine
+  // and not as a diagram of one. Ours had none, so the middle and the whole
+  // right-hand side were bare floor with a few outlines floating on it.
+  var lamps = []
+  function lampRow(x0, y0, x1, y1, n, c) {
+    for (var li = 0; li < n; li++) {
+      var lt = n === 1 ? 0 : li / (n - 1)
+      lamps.push({ x: x0 + (x1 - x0) * lt, y: y0 + (y1 - y0) * lt, c: c })
+    }
+  }
+  // Down the orbit band, between the arch and its guide, the way the original
+  // lines the whole loop.
+  for (var la = 0; la < 11; la++) {
+    var lang = (162 - la * 14.4) * Math.PI / 180
+    lamps.push({ x: ARCH_CX + 238 * Math.cos(lang), y: ARCH_CY - 101 * Math.sin(lang), c: "gold" })
+  }
+  lampRow(352, 178, 372, 268, 4, "gold")            // outside the bumper cluster
+  lampRow(196, 292, 198, 400, 4, "gold")            // off the platform's edge
+  lampRow(300, 336, 318, 424, 4, "amber")           // down the middle
+  lampRow(474, 292, 494, 424, 5, "gold")            // down the right, past the ramp mouth
+  lampRow(128, 468, 140, 552, 4, "ice")             // over the left slingshot
+  lampRow(mir(128), 468, mir(140), 552, 4, "ice")   // and its mirror
+  // Nothing close in around the gravity well: it carries two rings of its own,
+  // and a row beside them only reads as clutter.
+  decals.push({ kind: "lamps", pts: lamps })
+
   return {
     width: W, height: H, ballRadius: BALL_R, drainY: DRAIN_Y,
     laneX: LANE_X, rightX: RIGHT_X,
@@ -462,16 +502,6 @@ function build() {
       { id: "gravitywell", x: 241, y: 512, color: "violet" },
       { id: "reentry", x: 95, y: 636, color: "cyan" },
       { id: "xball", x: mir(50), y: 716, color: "lime" }
-    ],
-    labels: [
-      { x: 118, y: 210, text: "HYPERSPACE", size: 11 },
-      { x: 260, y: 324, text: "BLACK HOLE", size: 12 },
-      { x: 241, y: 596, text: "GRAVITY WELL", size: 11 },
-      { x: 100, y: 300, text: "WORMHOLE", angle: -90, size: 10 },
-      { x: 430, y: 330, text: "LAUNCH", size: 12 },
-      { x: 60, y: 460, text: "MISSION", angle: -90, size: 10 },
-      { x: 424, y: 350, text: "FUEL", size: 11 },
-      { x: mir(56), y: 700, text: "EXTRA BALL", angle: 90, size: 9 }
     ]
   }
 }

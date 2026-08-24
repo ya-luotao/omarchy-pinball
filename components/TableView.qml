@@ -2,7 +2,7 @@ import QtQuick
 import "../Neon.js" as Neon
 
 // The playfield. Two layers: everything that never moves is painted once into
-// a Canvas (walls, ramps, lane art, labels), and everything that does is a
+// a Canvas (walls, ramps, lane art, decals), and everything that does is a
 // real QML item the compositor can move for free. That split is what keeps a
 // full table at sixty frames without a shader in sight.
 Item {
@@ -109,6 +109,23 @@ Item {
       // ---- ramps, drawn as a raised wire: two rails and rungs between them
       for (var r = 0; r < T.rails.length; r++) paintRail(ctx, T.rails[r])
 
+      // ---- rubber faces, filled. These polygons have been in the table data
+      // all along and nothing ever drew them, so the slingshots read as three
+      // loose lines where the original has a solid triangle of blue lightning.
+      for (var pg = 0; pg < (T.polys ? T.polys.length : 0); pg++) {
+        var PG = T.polys[pg]
+        if (PG.kind !== "rubber") continue
+        ctx.beginPath()
+        ctx.moveTo(PG.pts[0][0], PG.pts[0][1])
+        for (var pj = 1; pj < PG.pts.length; pj++) ctx.lineTo(PG.pts[pj][0], PG.pts[pj][1])
+        ctx.closePath()
+        var rgd = ctx.createLinearGradient(PG.pts[0][0], PG.pts[0][1], PG.pts[1][0], PG.pts[1][1])
+        rgd.addColorStop(0, Neon.rgba(Neon.cyan, 0.30))
+        rgd.addColorStop(1, Neon.rgba(Neon.steelBlue, 0.10))
+        ctx.fillStyle = rgd
+        ctx.fill()
+      }
+
       // ---- walls and guides
       var cols = T.colliders
       for (var i = 0; i < cols.length; i++) {
@@ -149,19 +166,10 @@ Item {
       // ---- ramp mouths: a funnel of chevrons pointing up the ramp
       for (var m = 0; m < T.mouths.length; m++) paintMouth(ctx, T.mouths[m])
 
-      // ---- labels
-      ctx.textAlign = "center"
-      ctx.textBaseline = "middle"
-      for (var t = 0; t < T.labels.length; t++) {
-        var lb = T.labels[t]
-        ctx.save()
-        ctx.translate(lb.x, lb.y)
-        if (lb.angle) ctx.rotate(lb.angle * Math.PI / 180)
-        ctx.font = "600 " + (lb.size || 13) + "px monospace"
-        ctx.fillStyle = Neon.rgba(Neon.steel, 0.75)
-        ctx.fillText(lb.text, 0, 0)
-        ctx.restore()
-      }
+      // No text on the playfield. The original names nothing on the table --
+      // the art tells you what a thing is and the message box tells you what
+      // to shoot -- and a playfield with HYPERSPACE and GRAVITY WELL lettered
+      // across it reads as a diagram of a pinball table rather than one.
 
       if (view.showColliders) paintDebug(ctx)
       ctx.restore()
@@ -265,48 +273,76 @@ Item {
     // feature of the original table's art, redone as neon.
     function paintDecal(ctx, d) {
       if (d.kind === "wormhole") {
-        // The purple structure on the left: a rounded mass with a dark portal
-        // and an exit arrow pointing back into play.
+        // The raised purple mass down the left side, drawn on the outline the
+        // colliders were built from, so the lit edge in the picture is the
+        // edge the ball meets.
         ctx.save()
-        ctx.fillStyle = Neon.rgba(Neon.violet, 0.14)
-        ctx.strokeStyle = Neon.rgba(Neon.violet, 0.55)
+        ctx.beginPath()
+        ctx.moveTo(d.pts[0][0], d.pts[0][1])
+        for (var wi = 1; wi < d.pts.length; wi++) ctx.lineTo(d.pts[wi][0], d.pts[wi][1])
+        ctx.closePath()
+        var wg = ctx.createLinearGradient(d.pts[0][0], d.pts[0][1], 174, 440)
+        wg.addColorStop(0, Neon.rgba(Neon.violet, 0.30))
+        wg.addColorStop(1, Neon.rgba(Neon.violet, 0.09))
+        ctx.fillStyle = wg
+        ctx.fill()
+        ctx.strokeStyle = Neon.rgba(Neon.violet, 0.75)
+        ctx.lineWidth = 2.4
+        ctx.stroke()
+        // The magenta ramp sweeping down the mass into the portal.
+        ctx.strokeStyle = Neon.rgba(Neon.magenta, 0.45)
+        ctx.lineWidth = 13
+        ctx.lineCap = "round"
+        ctx.beginPath()
+        ctx.moveTo(d.ramp[0][0], d.ramp[0][1])
+        for (var ri = 1; ri < d.ramp.length; ri++) ctx.lineTo(d.ramp[ri][0], d.ramp[ri][1])
+        ctx.stroke()
+        ctx.strokeStyle = Neon.rgba(Neon.magenta, 0.85)
         ctx.lineWidth = 2
-        ctx.beginPath()
-        if (ctx.roundRect) ctx.roundRect(d.x, d.y, d.w, d.h, 26)
-        else ctx.rect(d.x, d.y, d.w, d.h)
-        ctx.fill(); ctx.stroke()
-        // Steps up to the portal.
-        ctx.strokeStyle = Neon.rgba(Neon.gold, 0.5)
-        for (var i = 0; i < 3; i++) {
-          var sy = d.y + d.h - 34 - i * 26
-          ctx.beginPath(); ctx.moveTo(d.x + 52 + i * 10, sy); ctx.lineTo(d.x + 100 + i * 8, sy - 8); ctx.stroke()
-        }
-        // Exit arrow back into play.
-        ctx.fillStyle = Neon.rgba(Neon.magenta, 0.5)
-        ctx.beginPath()
-        ctx.moveTo(d.x + 108, d.y + d.h - 18)
-        ctx.lineTo(d.x + 136, d.y + d.h + 2)
-        ctx.lineTo(d.x + 112, d.y + d.h + 10)
-        ctx.closePath(); ctx.fill()
+        ctx.stroke()
+        ctx.lineCap = "butt"
+        // The portal's collar.
+        ctx.strokeStyle = Neon.rgba(Neon.magenta, 0.6)
+        ctx.lineWidth = 2
+        ctx.beginPath(); ctx.arc(d.portal.x, d.portal.y, d.portal.r, 0, Math.PI * 2); ctx.stroke()
         ctx.restore()
       } else if (d.kind === "gravitywell") {
-        // The galaxy spiral: concentric dashed rings and a dotted lamp ring.
+        // The original's gravity well is the brightest thing on its playfield:
+        // a cracked cyan disc inside two rings of lamps -- pale outside, warm
+        // inside -- around one red eye. Drawn violet it was just a third
+        // purple portal, indistinguishable from the wormhole and the black
+        // hole, and the middle of the table is where the eye goes first.
         ctx.save()
-        for (var ring = 0; ring < 3; ring++) {
-          var rr = d.r * (1 - ring * 0.28)
-          ctx.strokeStyle = Neon.rgba(ring === 0 ? Neon.steelBlue : Neon.violet, 0.4 - ring * 0.08)
-          ctx.lineWidth = 1.6
-          ctx.setLineDash([6, 8])
-          ctx.beginPath(); ctx.arc(d.x, d.y, rr, ring * 0.9, ring * 0.9 + Math.PI * 1.6); ctx.stroke()
+        var gwg = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.r * 0.76)
+        gwg.addColorStop(0, Neon.rgba(Neon.cyan, 0.38))
+        gwg.addColorStop(1, Neon.rgba(Neon.cyan, 0.06))
+        ctx.fillStyle = gwg
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 0.76, 0, Math.PI * 2); ctx.fill()
+        // Cracks across the disc, the way the original's ice is veined.
+        ctx.strokeStyle = Neon.rgba(Neon.cyan, 0.30)
+        ctx.lineWidth = 1.1
+        for (var cr = 0; cr < 7; cr++) {
+          var ca = cr / 7 * Math.PI * 2 + 0.4
+          ctx.beginPath()
+          ctx.moveTo(d.x + Math.cos(ca) * 6, d.y + Math.sin(ca) * 6)
+          ctx.lineTo(d.x + Math.cos(ca + 0.22) * d.r * 0.62, d.y + Math.sin(ca + 0.22) * d.r * 0.62)
+          ctx.stroke()
         }
-        ctx.setLineDash([])
-        for (var dot = 0; dot < 14; dot++) {
-          var a = dot / 14 * Math.PI * 2
-          ctx.fillStyle = Neon.rgba(dot % 2 ? Neon.amber : Neon.ice, 0.55)
-          ctx.beginPath(); ctx.arc(d.x + Math.cos(a) * d.r * 0.82, d.y + Math.sin(a) * d.r * 0.82, 2.6, 0, Math.PI * 2); ctx.fill()
+        // Both rings are dense. Widened to the size the original's is without
+        // adding lamps, the outer ring read as a hoop with gaps in it rather
+        // than as a ring of lights.
+        for (var dot = 0; dot < 24; dot++) {
+          var a = dot / 24 * Math.PI * 2
+          ctx.fillStyle = Neon.rgba(dot % 4 === 0 ? Neon.steelBlue : Neon.ice, 0.78)
+          ctx.beginPath(); ctx.arc(d.x + Math.cos(a) * d.r * 0.9, d.y + Math.sin(a) * d.r * 0.9, 4.0, 0, Math.PI * 2); ctx.fill()
         }
-        ctx.fillStyle = Neon.rgba(Neon.steelBlue, 0.10)
-        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill()
+        for (var dt2 = 0; dt2 < 13; dt2++) {
+          var a2 = dt2 / 13 * Math.PI * 2 + 0.35
+          ctx.fillStyle = Neon.rgba(dt2 % 2 ? Neon.amber : Neon.deepRed, 0.8)
+          ctx.beginPath(); ctx.arc(d.x + Math.cos(a2) * d.r * 0.62, d.y + Math.sin(a2) * d.r * 0.62, 4.2, 0, Math.PI * 2); ctx.fill()
+        }
+        ctx.fillStyle = Neon.rgba(Neon.deepRed, 0.9)
+        ctx.beginPath(); ctx.arc(d.x, d.y, 5.2, 0, Math.PI * 2); ctx.fill()
         ctx.restore()
       } else if (d.kind === "hyperspace") {
         // Corner saucer trim plus the four progress lamps beside it.
@@ -320,25 +356,71 @@ Item {
         }
         ctx.restore()
       } else if (d.kind === "blackhole") {
+        // The original sets its black hole in a hazard-striped plate under the
+        // bumpers -- yellow and black, the only thing on the table marked like
+        // a warning. Ours was a purple ring like everything else.
         ctx.save()
-        ctx.fillStyle = "rgba(1,3,10,0.85)"
+        ctx.fillStyle = "rgba(1,3,10,0.9)"
         ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill()
-        ctx.strokeStyle = Neon.rgba(Neon.violet, 0.6)
-        ctx.lineWidth = 2
-        ctx.setLineDash([4, 5])
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(d.x - d.r - 12, d.y + d.r - 3, (d.r + 12) * 2, 13)
+        ctx.clip()
+        ctx.strokeStyle = Neon.rgba(Neon.gold, 0.75)
+        ctx.lineWidth = 5
+        for (var hz = -1; hz < 9; hz++) {
+          var hx = d.x - d.r - 12 + hz * 10
+          ctx.beginPath(); ctx.moveTo(hx, d.y + d.r + 11); ctx.lineTo(hx + 11, d.y + d.r - 3); ctx.stroke()
+        }
+        ctx.restore()
+        ctx.strokeStyle = Neon.rgba(Neon.gold, 0.7)
+        ctx.lineWidth = 2.2
         ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.stroke()
-        ctx.setLineDash([])
+        ctx.restore()
+      } else if (d.kind === "archdots") {
+        // The original's top rail is studded with red posts the whole way
+        // round the arch, and they are the one warm accent up there.
+        ctx.save()
+        for (var ad = 0; ad < d.n; ad++) {
+          var aa = (d.from + (d.to - d.from) * (ad / (d.n - 1))) * Math.PI / 180
+          var ax = d.cx + d.rx * Math.cos(aa), ay = d.cy - d.ry * Math.sin(aa)
+          ctx.fillStyle = Neon.rgba(Neon.deepRed, 0.75)
+          ctx.beginPath(); ctx.arc(ax, ay, 3.4, 0, Math.PI * 2); ctx.fill()
+        }
+        ctx.restore()
+      } else if (d.kind === "lanepost") {
+        ctx.save()
+        ctx.strokeStyle = Neon.rgba(Neon.deepRed, 0.7)
+        ctx.lineWidth = 4
+        ctx.lineCap = "round"
+        ctx.beginPath(); ctx.moveTo(d.x, d.y0); ctx.lineTo(d.x, d.y1); ctx.stroke()
+        ctx.lineCap = "butt"
+        ctx.restore()
+      } else if (d.kind === "lamps") {
+        ctx.save()
+        for (var lp = 0; lp < d.pts.length; lp++) {
+          var L = d.pts[lp]
+          var lc = L.c === "ice" ? Neon.ice : (L.c === "amber" ? Neon.amber : Neon.gold)
+          ctx.fillStyle = Neon.rgba(lc, 0.10)
+          ctx.beginPath(); ctx.arc(L.x, L.y, 8, 0, Math.PI * 2); ctx.fill()
+          ctx.fillStyle = Neon.rgba(lc, 0.5)
+          ctx.beginPath(); ctx.arc(L.x, L.y, 4.2, 0, Math.PI * 2); ctx.fill()
+          ctx.strokeStyle = Neon.rgba(lc, 0.7)
+          ctx.lineWidth = 1
+          ctx.beginPath(); ctx.arc(L.x, L.y, 4.2, 0, Math.PI * 2); ctx.stroke()
+        }
         ctx.restore()
       } else if (d.kind === "starburst") {
         // The purple burst behind the flippers.
         ctx.save()
-        ctx.fillStyle = Neon.rgba(Neon.violet, 0.16)
-        for (var i = -2; i <= 2; i++) {
-          var a = -Math.PI / 2 + i * 0.38
+        ctx.fillStyle = Neon.rgba(Neon.violet, 0.26)
+        for (var i = -3; i <= 3; i++) {
+          var a = -Math.PI / 2 + i * 0.33
+          var reach = i === 0 ? 150 : 128 - Math.abs(i) * 12
           ctx.beginPath()
           ctx.moveTo(d.x, d.y)
-          ctx.lineTo(d.x + Math.cos(a - 0.09) * 90, d.y + Math.sin(a - 0.09) * 90)
-          ctx.lineTo(d.x + Math.cos(a + 0.09) * 90, d.y + Math.sin(a + 0.09) * 90)
+          ctx.lineTo(d.x + Math.cos(a - 0.10) * reach, d.y + Math.sin(a - 0.10) * reach)
+          ctx.lineTo(d.x + Math.cos(a + 0.10) * reach, d.y + Math.sin(a + 0.10) * reach)
           ctx.closePath(); ctx.fill()
         }
         ctx.restore()
@@ -378,7 +460,12 @@ Item {
       id: bumperRep
       model: view.table ? view.table.bumpers.length : 0
 
+      // The original's attack bumpers are the most recognisable thing on the
+      // table: a pale cap with a red eight-pointed star painted on it and a
+      // green eye at the centre. Ours were bare amber rings, which read as
+      // holes rather than as the thing the ball is supposed to go and hammer.
       Item {
+        id: bump
         required property int index
         property real flash: 0
         readonly property var spec: view.table.bumpers[index]
@@ -388,31 +475,49 @@ Item {
         height: width
         scale: 1 + flash * 0.16
 
+        // The cap.
         Rectangle {
           anchors.fill: parent
           radius: width / 2
-          color: Qt.rgba(1, 0.82, 0.24, 0.07 + parent.flash * 0.3)
+          color: Qt.rgba(0.87, 0.96, 1.0, 0.10 + bump.flash * 0.26)
           border.width: Math.max(2, view.u(2.4))
-          border.color: Qt.alpha(Neon.gold, 0.6 + parent.flash * 0.4)
+          border.color: Qt.alpha(Neon.ice, 0.55 + bump.flash * 0.45)
         }
+        // Eight petals, struck from the centre.
+        Repeater {
+          model: 8
+          Rectangle {
+            required property int index
+            width: bump.width * 0.40
+            height: Math.max(1, view.u(3.4))
+            radius: height / 2
+            x: bump.width / 2
+            y: bump.height / 2 - height / 2
+            transformOrigin: Item.Left
+            rotation: index * 45
+            color: Qt.alpha(Neon.deepRed, 0.55 + bump.flash * 0.45)
+          }
+        }
+        // The green eye.
         Rectangle {
           anchors.centerIn: parent
-          width: parent.width * 0.52
+          width: parent.width * 0.30
           height: width
           radius: width / 2
-          color: Qt.alpha(Neon.ice, 0.12 + parent.flash * 0.7)
+          color: Qt.alpha(Neon.lime, 0.35 + bump.flash * 0.6)
           border.width: 1
-          border.color: Qt.alpha(Neon.gold, 0.85)
+          border.color: Qt.alpha(Neon.ice, 0.8)
         }
+        // The pop, as a ring thrown outward.
         Rectangle {
           anchors.centerIn: parent
-          width: parent.width * (1.15 + parent.flash * 0.5)
+          width: parent.width * (1.15 + bump.flash * 0.5)
           height: width
           radius: width / 2
           color: "transparent"
           border.width: Math.max(1, view.u(1.2))
-          border.color: Qt.alpha(Neon.gold, parent.flash * 0.7)
-          visible: parent.flash > 0.01
+          border.color: Qt.alpha(Neon.gold, bump.flash * 0.7)
+          visible: bump.flash > 0.01
         }
       }
     }
@@ -427,17 +532,25 @@ Item {
         property real flash: 0
         property bool down: false
         readonly property var spec: view.table.targets[index]
-        x: view.u(spec.x1) - width / 2
-        y: view.u(spec.y1)
-        width: view.u(9)
-        height: view.u(spec.y2 - spec.y1)
+        // Drawn along the segment, not down a column. These targets are
+        // tilted, so a bar placed at (x1, y1) with height y2 - y1 is at best
+        // in the wrong place and at worst inside out: for the mission targets
+        // y2 is above y1, so that height was negative and the bank was very
+        // nearly invisible.
+        readonly property real len: Math.sqrt((spec.x2 - spec.x1) * (spec.x2 - spec.x1)
+                                            + (spec.y2 - spec.y1) * (spec.y2 - spec.y1))
+        x: view.u((spec.x1 + spec.x2) / 2) - width / 2
+        y: view.u((spec.y1 + spec.y2) / 2) - height / 2
+        width: view.u(len)
+        height: view.u(9)
+        rotation: Math.atan2(spec.y2 - spec.y1, spec.x2 - spec.x1) * 180 / Math.PI
 
         Rectangle {
           anchors.fill: parent
           radius: view.u(2)
-          color: parent.down ? Qt.alpha(Neon.amber, 0.05) : Qt.alpha(Neon.amber, 0.18 + parent.flash * 0.5)
+          color: parent.down ? Qt.alpha(Neon.deepRed, 0.05) : Qt.alpha(Neon.deepRed, 0.26 + parent.flash * 0.5)
           border.width: Math.max(1, view.u(1.6))
-          border.color: Qt.alpha(Neon.amber, parent.down ? 0.18 : 0.95)
+          border.color: Qt.alpha(parent.flash > 0.02 ? Neon.gold : Neon.deepRed, parent.down ? 0.18 : 0.95)
           scale: parent.down ? 0.35 : 1
           opacity: parent.down ? 0.45 : 1
           Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
@@ -455,10 +568,16 @@ Item {
         required property int index
         property real flash: 0
         readonly property var spec: view.table.nodes[index]
-        x: view.u(spec.x1) - width / 2
-        y: view.u(spec.y1)
-        width: view.u(8)
-        height: view.u(spec.y2 - spec.y1)
+        // Along the segment, same as the mission bank: the fuel targets are
+        // the angled head of the right return rail now, and a vertical bar
+        // drawn at x1 sits off the face the ball actually meets.
+        readonly property real len: Math.sqrt((spec.x2 - spec.x1) * (spec.x2 - spec.x1)
+                                            + (spec.y2 - spec.y1) * (spec.y2 - spec.y1))
+        x: view.u((spec.x1 + spec.x2) / 2) - width / 2
+        y: view.u((spec.y1 + spec.y2) / 2) - height / 2
+        width: view.u(len)
+        height: view.u(8)
+        rotation: Math.atan2(spec.y2 - spec.y1, spec.x2 - spec.x1) * 180 / Math.PI
         radius: view.u(2)
         color: Qt.alpha(Neon.lime, 0.15 + flash * 0.6)
         border.width: Math.max(1, view.u(1.4))
@@ -476,9 +595,15 @@ Item {
         property real flash: 0
         property bool armed: false
         readonly property var spec: view.table.holes[index]
+        // A saucer's mouth is drawn at its own size, not at its catch radius.
+        // Those are different quantities: how close the ball's centre has to
+        // come is tuning, how wide the hole looks is art, and using the first
+        // for the second made the gravity well a portal wide enough to hide
+        // the galaxy painted around it the moment the catch was widened.
+        readonly property real visR: spec.visR !== undefined ? spec.visR : spec.r
         x: view.u(spec.x) - width / 2
         y: view.u(spec.y) - height / 2
-        width: view.u(spec.r * 2.4)
+        width: view.u(visR * 2.4)
         height: width
 
         Rectangle {
