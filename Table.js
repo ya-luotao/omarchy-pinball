@@ -116,8 +116,14 @@ function build() {
   // bounce: a ball that rounds the arch and drops off the guide's end falls
   // into it. It fires the ball down into the bumper cluster. Four lamps
   // beside it track hyperspace progress.
-  var hyperspace = sensorCircle("hyperspace", 72, 190, 15, {
-    tag: "hyperspace",
+  // Sized like a saucer, not a pinhole. A circle sensor catches when the
+  // ball's centre comes inside its radius -- the ball's own radius does not
+  // help -- so at 15 this was the smallest target on the table, and the orbit
+  // spill fell past it far more often than into it: nine balls in a hundred,
+  // where Time Warp asks for two jumps. The speed gate does the same work here
+  // as at the gravity well: wide mouth, slow lip.
+  var hyperspace = sensorCircle("hyperspace", 72, 190, 26, {
+    tag: "hyperspace", maxSpeed: 1500,
     hole: { id: "hyperspace", x: 72, y: 190, holdTime: 0.8, ejectVx: 880, ejectVy: -180 }
   })
   sensors.push(hyperspace)
@@ -143,10 +149,16 @@ function build() {
   // ---- attack bumpers -----------------------------------------------------
   // Spaced so the ball just threads between them -- the original's triangle
   // leaves exactly one ball width between each pair.
+  // Four of them, the way the original has four: its Practice Mission counts
+  // down on bump1 through bump4, and we had been playing with three. The
+  // fourth sits up and left of the triangle, where a post used to stand -- a
+  // post that was ours, not the original's, and the last thing that stretch of
+  // the playfield needed was another thing that only deflects.
   var bumpers = [
     add(circle(215, 168, 25, { kind: "bumper", e: 0.9, pop: 1750, scatter: 260, tag: "bumper", id: "bump1" })),
     add(circle(310, 160, 25, { kind: "bumper", e: 0.9, pop: 1750, scatter: 260, tag: "bumper", id: "bump2" })),
-    add(circle(262, 224, 25, { kind: "bumper", e: 0.9, pop: 1750, scatter: 260, tag: "bumper", id: "bump3" }))
+    add(circle(262, 224, 25, { kind: "bumper", e: 0.9, pop: 1750, scatter: 260, tag: "bumper", id: "bump3" })),
+    add(circle(140, 150, 25, { kind: "bumper", e: 0.9, pop: 1750, scatter: 260, tag: "bumper", id: "bump4" }))
   ]
 
   // ---- black hole kickout (below the bumpers) -----------------------------
@@ -260,15 +272,22 @@ function build() {
   // samples in eighty balls. The slopes flatten as it descends and never
   // reverse, so there is no vertex anywhere for a ball to sit in.
   var nodes = [
-    add(seg(478, 390, 454, 420, { kind: "node", w: 4, e: 0.62, tag: "node", id: "node1" })),
-    add(seg(454, 420, 434, 452, { kind: "node", w: 4, e: 0.62, tag: "node", id: "node2" }))
+    add(seg(468, 400, 446, 428, { kind: "node", w: 4, e: 0.62, tag: "node", id: "node1" })),
+    add(seg(446, 428, 428, 458, { kind: "node", w: 4, e: 0.62, tag: "node", id: "node2" }))
   ]
-  addPoly([[508, 366], [478, 390]], { kind: "guide", e: 0.4, f: 0.03 }, "guide")
+  // A stub off the shooter-lane wall, and then a deliberate gap of thirty-odd
+  // units before the targets begin -- wider than a ball, so a ball can go
+  // through it. Run unbroken to the wall, the chain sealed the right outlane's
+  // whole overhead catchment and not one ball in seventy-two ever went down
+  // it. An outlane that never drains is as wrong as one that eats everything,
+  // and the extra ball is collected down that lane: seal it and the light can
+  // never be cashed.
+  addPoly([[508, 362], [496, 372]], { kind: "guide", e: 0.4, f: 0.03 }, "guide")
   // The foot drops the ball at x 428 -- inside the inlane mouth (414..456) and
   // clear of the slingshot's wall, so the return is a lane feed and not a
   // slingshot kick. It stops left of the divider's top on purpose: a rail that
   // ends right of it hands every ball to the outlane instead.
-  addPoly([[434, 452], [428, 516]], { kind: "guide", e: 0.4, f: 0.03 }, "guide")
+  addPoly([[428, 458], [424, 516]], { kind: "guide", e: 0.4, f: 0.03 }, "guide")
 
   // ---- re-entry kicker (left) ----------------------------------------------
   // The catch-and-fire saucer under the wormhole structure. Always live: a
@@ -278,6 +297,16 @@ function build() {
     hole: { id: "kickerL", x: 84, y: 452, holdTime: 0.6, ejectVx: 300, ejectVy: -1150 }
   })
   sensors.push(kickerL)
+
+  // ---- left return chain ---------------------------------------------------
+  // The mirror of the right's, and for the same reason: balls coming down the
+  // left wall rode it all the way into the outlane, which took four times the
+  // share the right one did. An off-centre catchment is the thing this table
+  // is laid out symmetrically to avoid -- one side quietly eating most of the
+  // game. Same shape as the right: a stub on the wall, a gap wider than a ball
+  // so the outlane still gets its share, then a guide into the inlane mouth.
+  addPoly([[LEFT_X, 430], [28, 440]], { kind: "guide", e: 0.4, f: 0.03 }, "guide")
+  addPoly([[56, 468], [72, 524]], { kind: "guide", e: 0.4, f: 0.03 }, "guide")
 
   // ---- bottom, both sides -------------------------------------------------
   // Built once and mirrored, so the two outlanes are the same shot.
@@ -318,7 +347,6 @@ function build() {
 
   // ---- posts --------------------------------------------------------------
   var posts = [
-    add(circle(150, 145, 8, { kind: "post", e: 0.78 })),
     add(circle(352, 140, 8, { kind: "post", e: 0.78 }))
   ]
 
@@ -367,10 +395,19 @@ function build() {
   sensors.push(mouthR)
 
   // The in- and outlane rollovers sit in their channels and simply pay.
+  //
+  // The two inlane ones are placed on the path a ball actually takes, which is
+  // not the middle of the lane: a ball rolling down the inlane guide rides on
+  // top of it, its centre about thirteen units out along the guide's normal.
+  // Set in the lane's geometric middle instead, both of them were missed by
+  // every ball ever served -- thirty-two units off a twelve-unit sensor -- and
+  // since Reentry Training asks for three of them, that mission could not be
+  // finished at all. This table has made exactly this mistake before, and it
+  // is only ever visible from the traffic counts, never from playing.
   var rollovers = [
     sensorCircle("rollL2", 48, 700, 12, { tag: "rollover" }),
-    sensorCircle("rollL1", 85, 690, 12, { tag: "rollover" }),
-    sensorCircle("rollR1", mir(85), 690, 12, { tag: "rollover" }),
+    sensorCircle("rollL1", 95, 636, 15, { tag: "rollover" }),
+    sensorCircle("rollR1", mir(95), 636, 15, { tag: "rollover" }),
     sensorCircle("rollR2", mir(48), 700, 12, { tag: "rollover" })
   ]
   for (var rv = 0; rv < rollovers.length; rv++) sensors.push(rollovers[rv])
@@ -423,6 +460,7 @@ function build() {
       { id: "data", x: 244, y: 58, color: "lime" },
       { id: "hyperspace", x: 72, y: 190, color: "ice" },
       { id: "gravitywell", x: 241, y: 512, color: "violet" },
+      { id: "reentry", x: 95, y: 636, color: "cyan" },
       { id: "xball", x: mir(50), y: 716, color: "lime" }
     ],
     labels: [

@@ -22,14 +22,14 @@ var MISSIONS = [
   },
   {
     id: "launch", name: "LAUNCH TRAINING",
-    brief: "Two climbs of the launch ramp",
-    goals: [{ key: "rampRight", count: 2, label: "LAUNCH" }],
+    brief: "One more climb of the launch ramp",
+    goals: [{ key: "rampRight", count: 1, label: "LAUNCH" }],
     award: 600000
   },
   {
     id: "reentry", name: "REENTRY TRAINING",
-    brief: "Three re-entry lane roll-overs",
-    goals: [{ key: "reentry", count: 3, label: "RE-ENTRY" }],
+    brief: "Two re-entry lane roll-overs",
+    goals: [{ key: "reentry", count: 2, label: "RE-ENTRY" }],
     award: 750000
   },
   {
@@ -60,7 +60,7 @@ var MISSIONS = [
     id: "timewarp", name: "TIME WARP",
     brief: "Two hyperspace jumps before the clock dies",
     goals: [{ key: "hyperspace", count: 2, label: "HYPERSPACE" }],
-    award: 1750000, time: 60
+    award: 1750000, time: 120
   },
   {
     id: "alien", name: "ALIEN MENACE",
@@ -625,7 +625,7 @@ function endBall(game) {
 // machine uses to make nine missions readable at speed.
 var HINT_FOR_GOAL = {
   mtarget: ["target"], orbit: ["orbit"],
-  rampRight: ["rampRight"], reentry: ["target"],
+  rampRight: ["rampRight"], reentry: ["reentry"],
   data: ["data"], node: ["node"], bumper: ["data"],
   blackhole: ["blackhole"], wormhole: ["wormhole"],
   hyperspace: ["hyperspace"], gravitywell: ["gravitywell"]
