@@ -185,7 +185,12 @@ function build() {
   // It fires up and to the right, not straight up. Straight up from dead
   // centre is a cannon aimed at the drain: the ball rose, fell down the same
   // line it left on, and the well itself became the table's deadliest shot.
-  var gravitywell = sensorCircle("gravitywell", 241, 512, 40, {
+  // Player tweak: the mouth is narrowed from 40 to 13, a third of the
+  // reach. The drawn galaxy is unchanged; only balls nearly dead-centre and
+  // under the speed gate drop in now, so the middle of the table no longer
+  // eats every pass. (With a slower table -- see SPEED_SCALE -- most balls
+  // cruise under the gate, and the wide mouth swallowed them all.)
+  var gravitywell = sensorCircle("gravitywell", 241, 512, 13, {
     tag: "gravitywell", maxSpeed: 1450, visR: 19,
     hole: { id: "gravitywell", x: 241, y: 512, holdTime: 0.9, ejectVx: 200, ejectVy: -980 }
   })
