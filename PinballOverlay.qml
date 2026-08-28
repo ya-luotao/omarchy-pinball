@@ -116,7 +116,8 @@ Item {
     if (!root.ballReady || !root.world.balls.length) return
     var b = root.world.balls[0]
     if (b.mode !== "free") return
-    b.vy = -(1500 + 2900 * root.charge)
+    // * 0.3 mirrors SPEED_SCALE in Physics.js -- keep in sync
+    b.vy = -(1500 + 2900 * root.charge) * 0.3
     b.vx = 0
     b.launched = true
     root.ballReady = false

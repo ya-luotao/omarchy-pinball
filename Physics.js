@@ -10,6 +10,13 @@
 var EPS = 1e-6
 var MAX_SPEED = 4400
 
+// Global pace dial: 1 = authored feel; 0.3 = roughly a third of the speed.
+// Applied at every point a velocity is created or gravity is integrated:
+// gravity, flippers, pops, kicks, hole ejects, autoplunge, nudges, rail
+// exits and the global cap. The launch multiplier in PinballOverlay.qml's
+// launchBall() mirrors this value -- keep them in sync.
+var SPEED_SCALE = 0.3
+
 // Scratch outputs for the closest-point tests. The solver runs a few hundred
 // times a second across every collider on the table; allocating a point per
 // test is the difference between a smooth table and a stuttering one.
@@ -94,13 +101,13 @@ function bounce(b, nx, ny, pen, c) {
     b.vx -= dvt * tx
     b.vy -= dvt * ty
   }
-  if (c.kick) { b.vx += nx * c.kick; b.vy += ny * c.kick }
+  if (c.kick) { b.vx += nx * c.kick * SPEED_SCALE; b.vy += ny * c.kick * SPEED_SCALE }
   if (c.pop) {
     // Pop bumpers and slingshots do not merely bounce: they fire. The ball
     // leaves at the bumper's own speed regardless of how gently it arrived,
     // with a little scatter so the same shot never repeats exactly.
     var sp = speed(b)
-    var out = Math.max(c.pop, sp * 0.8)
+    var out = Math.max(c.pop, sp * 0.8) * SPEED_SCALE
     var jitter = (Math.random() - 0.5) * (c.scatter === undefined ? 240 : c.scatter)
     b.vx = nx * out - ny * jitter
     b.vy = ny * out + nx * jitter
@@ -180,7 +187,7 @@ function stepFlipper(f, h) {
   // full speed, but it only falls back at the pace gravity gives it. A
   // symmetric flipper catches the ball on the way down as hard as it fires it
   // up, which reads as wrong in the hand -- and trapping is half the game.
-  var rate = up ? f.omegaMax : f.omegaMax * (f.returnScale === undefined ? 0.5 : f.returnScale)
+  var rate = (up ? f.omegaMax : f.omegaMax * (f.returnScale === undefined ? 0.5 : f.returnScale)) * SPEED_SCALE
   var maxStep = rate * h
   var step = diff > maxStep ? maxStep : (diff < -maxStep ? -maxStep : diff)
   f.omega = h > 0 ? step / h : 0
@@ -289,10 +296,10 @@ function stepRail(world, b, h) {
     b.rail = null
     b.x = _cx + _tx * (b.r + 1)
     b.y = _cy + _ty * (b.r + 1)
-    var sp = Math.max(r.exitSpeed, Math.abs(b.railSpeed))
+    var sp = Math.max(r.exitSpeed, Math.abs(b.railSpeed)) * SPEED_SCALE
     b.vx = _tx * sp
     b.vy = _ty * sp
-    if (r.exitVx !== undefined) { b.vx = r.exitVx; b.vy = r.exitVy }
+    if (r.exitVx !== undefined) { b.vx = r.exitVx * SPEED_SCALE; b.vy = r.exitVy * SPEED_SCALE }
     emit(world, r.completeTag || ("rail:" + r.id), b, { id: r.id })
     return
   }
@@ -302,7 +309,7 @@ function stepRail(world, b, h) {
     b.rail = null
     b.x = _cx
     b.y = _cy
-    var back = Math.min(1000, Math.abs(b.railSpeed))
+    var back = Math.min(1000, Math.abs(b.railSpeed)) * SPEED_SCALE
     b.vx = -_tx * back
     b.vy = -_ty * back
     emit(world, "railback", b, { id: r.id })
@@ -346,8 +353,8 @@ function stepHeld(world, b, h) {
   var spread = (Math.random() - 0.5) * 0.16
   var gain = 0.94 + Math.random() * 0.12
   var cs = Math.cos(spread), sn = Math.sin(spread)
-  b.vx = (b.ejectVx * cs - b.ejectVy * sn) * gain
-  b.vy = (b.ejectVx * sn + b.ejectVy * cs) * gain
+  b.vx = (b.ejectVx * cs - b.ejectVy * sn) * gain * SPEED_SCALE
+  b.vy = (b.ejectVx * sn + b.ejectVy * cs) * gain * SPEED_SCALE
   emit(world, "eject", b, { id: b.holdId })
 }
 
@@ -425,8 +432,8 @@ function trackStuck(world, b, h) {
     // Real machines have this too: a ball resting in a dead pocket gets a
     // shove rather than ending the game by boredom.
     b.stuck = 0
-    b.vx += (Math.random() - 0.5) * 460
-    b.vy -= 280
+    b.vx += (Math.random() - 0.5) * 460 * SPEED_SCALE
+    b.vy -= 280 * SPEED_SCALE
     emit(world, "unstick", b)
   }
 }
@@ -446,7 +453,7 @@ function trackLane(world, b, h) {
   if (b.laneTime < lane.delay) return
   b.laneTime = 0
   b.vx = 0
-  b.vy = -lane.speed
+  b.vy = -lane.speed * SPEED_SCALE
   emit(world, "autoplunge", b)
 }
 
@@ -460,12 +467,12 @@ function substep(world, h) {
     if (b.mode === "held") { stepHeld(world, b, h); continue }
     if (b.mode === "rail") { stepRail(world, b, h); continue }
 
-    b.vy += world.gravity * h
+    b.vy += world.gravity * SPEED_SCALE * h
     var damp = 1 - world.drag * h
     b.vx *= damp
     b.vy *= damp
     var sp = speed(b)
-    if (sp > MAX_SPEED) {
+    if (sp > MAX_SPEED * SPEED_SCALE) {
       var k = MAX_SPEED / sp
       b.vx *= k
       b.vy *= k
@@ -526,8 +533,8 @@ function nudge(world, dx, dy, power) {
   for (var i = 0; i < world.balls.length; i++) {
     var b = world.balls[i]
     if (b.mode !== "free") continue
-    b.vx += dx * power
-    b.vy += dy * power
+    b.vx += dx * power * SPEED_SCALE
+    b.vy += dy * power * SPEED_SCALE
   }
 }
 
